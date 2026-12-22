@@ -814,7 +814,7 @@ function animate(time) {
 startBtn.addEventListener('click', () => {
   startScreen.classList.add('hidden');
   audio.init();
-  animate(0);
+  startMatch();
 });
 
 againBtn.addEventListener('click', () => {
