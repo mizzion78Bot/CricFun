@@ -11,11 +11,23 @@ import { audio } from './audio.js';
 
 // ===== RENDERER SETUP =====
 const canvas = document.getElementById('c');
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+// Context lost / restored handling
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  renderer.domElement.style.display = 'none';
+  showMessage('Graphics lost — tap to reload', 0);
+}, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  renderer.domElement.style.display = '';
+  startMatch();
+}, false);
 
 const scene = new THREE.Scene();
 
@@ -839,15 +851,18 @@ window.addEventListener('keydown', e => {
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h); // update CSS style size too (fixes high-DPI overflow)
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  
+
   // FOV: 62 portrait, 50 landscape
   camera.fov = h > w ? 62 : 50;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 onResize();
 
 // Visibility change - pause

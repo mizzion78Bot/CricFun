@@ -221,12 +221,12 @@ export class CameraSystem {
     const dy = look.y - eye.y;
     const dz = look.z - eye.z;
     const horizDist = Math.hypot(dx, dz);
-    
-    // Clamp pitch (vertical)
+
+    // Clamp pitch (vertical) — keep ball in frame release→contact
     const maxDyUp = Math.tan(this.fp.maxPitch) * horizDist;
     const maxDyDown = Math.tan(this.fp.maxPitch) * horizDist;
     look.y = Math.max(eye.y - maxDyDown, Math.min(eye.y + maxDyUp, look.y));
-    
+
     // Clamp yaw (horizontal) - don't let ball go off screen
     if (horizDist > 0.001) {
       const angle = Math.atan2(dx, dz);
@@ -241,6 +241,29 @@ export class CameraSystem {
     }
   }
 
+  // Project a 3D point to screen coordinates (for grille path checking)
+  projectToScreen(point, width, height) {
+    const vector = new THREE.Vector3(point.x, point.y, point.z);
+    vector.project(this.camera);
+    return {
+      x: (vector.x * 0.5 + 0.5) * width,
+      y: (-vector.y * 0.5 + 0.5) * height,
+    };
+  }
+
+  // Check if ball's projected screen position crosses the helmet grille bars
+  // Grille bars are in the lower third of the screen; ball must not pass through them
+  ballCrossesGrille(ballPos, width, height) {
+    if (!this.helmetOn || !ballPos) return false;
+    const screen = this.projectToScreen(ballPos, width, height);
+    // Grille occupies lower third (from 66% to 100% height)
+    // Bars at approximately 28-30% and 33-35% from top (lower third area)
+    const grilleTop = height * 0.60;
+    if (screen.y < grilleTop) return false; // Ball above grille area
+    // Ball is in grille zone — check if it's within the horizontal centre where bars are
+    return screen.x > width * 0.30 && screen.x < width * 0.70;
+  }
+
   // Helmet grille overlay (DOM/SVG)
   createHelmetOverlay(container) {
     if (this.helmetElement) return;
@@ -249,21 +272,24 @@ export class CameraSystem {
     this.helmetElement.id = 'helmet-overlay';
     this.helmetElement.style.cssText = `
       position: fixed; inset: 0; pointer-events: none; z-index: 15;
-      background: 
-        /* Peak at top */
-        linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, transparent 8%),
-        /* Grille bars in lower third only */
+      background:
+        /* Peak at top — dark brim */
+        linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, transparent 6%),
+        /* Grille bars in lower third only — thin dark bars */
         repeating-linear-gradient(
           to bottom,
-          transparent 0%,
-          transparent 28%,
-          rgba(0,0,0,0.45) 28%,
-          rgba(0,0,0,0.45) 30%,
-          transparent 30%,
-          transparent 33%,
-          rgba(0,0,0,0.45) 33%,
-          rgba(0,0,0,0.45) 35%
+          transparent 62%,
+          transparent 64%,
+          rgba(0,0,0,0.50) 64%,
+          rgba(0,0,0,0.50) 66%,
+          transparent 66%,
+          transparent 68%,
+          rgba(0,0,0,0.50) 68%,
+          rgba(0,0,0,0.50) 70%
         );
+      /* Slight vignette around edges for helmet feel */
+      mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
     `;
     container.appendChild(this.helmetElement);
   }
