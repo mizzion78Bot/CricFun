@@ -1,13 +1,13 @@
 // main.js - Main game loop, renderer, integration
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
-import { CFG, Ball, stepBall, isSix, isFour, simulateBallFlight } from './physics.js';
-import { State, Phases } from './state.js';
-import { Bowler, BowlerState, DeliveryType } from './bowler.js';
-import { Batter, ShotType, BatterState } from './batter.js';
-import { CameraSystem, CameraMode } from './camera.js';
-import { InputManager } from './input.js';
-import { audio } from './audio.js';
+import { CFG, Ball, stepBall, isSix, isFour, simulateBallFlight } from './js/physics.js';
+import { State, Phases } from './js/state.js';
+import { Bowler, BowlerState, DeliveryType } from './js/bowler.js';
+import { Batter, ShotType, BatterState } from './js/batter.js';
+import { CameraSystem, CameraMode } from './js/camera.js';
+import { InputManager } from './js/input.js';
+import { audio } from './js/audio.js';
 
 // ===== RENDERER SETUP =====
 const canvas = document.getElementById('c');
