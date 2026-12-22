@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0a1a10">
+<link rel="icon" type="image/svg+xml" href="cricfun-logo.svg">
 <title>CricFun</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -15,6 +16,8 @@
     background:rgba(4,12,8,.9);backdrop-filter:blur(8px);z-index:20;padding:24px;text-align:center}
   .overlay.hidden{display:none}
 
+  .logo{width:min(78vw,380px);height:auto;margin-bottom:10px;filter:drop-shadow(0 8px 26px rgba(255,77,109,.28))}
+  #endScreen .logo{width:min(62vw,300px);margin-bottom:6px}
   h1{font-size:clamp(34px,10vw,64px);font-weight:900;letter-spacing:-2px;line-height:1;
      background:linear-gradient(135deg,#9dffb8,#25d366 45%,#0aa84f);-webkit-background-clip:text;
      background-clip:text;color:transparent;margin-bottom:6px}
@@ -105,7 +108,7 @@
 <div id="hint">Tap to swing</div>
 
 <div class="overlay" id="startScreen">
-  <h1>CricFun</h1>
+  <img src="cricfun-logo.svg" alt="CricFun" class="logo">
   <div class="tag">Timing · Power · Glory</div>
   <button class="btn" id="startBtn">PLAY</button>
   <div class="howto">
