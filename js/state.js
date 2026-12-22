@@ -1,0 +1,110 @@
+// state.js - Central game state (single source of truth)
+
+export const State = {
+  // Match state
+  runs: 0,
+  wkts: 0,
+  balls: 0,
+  best: +(localStorage.getItem('cricfun3d_best') || 0),
+  target: 24,
+  maxBalls: 12,
+  maxWickets: 3,
+  
+  // Phase: menu | guard | runup | flight | contact | chase | result | over | paused
+  phase: 'menu',
+  
+  // Ball state
+  ball: null,
+  hitInfo: null,
+  
+  // Timing
+  t0: 0,
+  diff: 0,
+  ballStartTime: 0,
+  
+  // Input
+  drag: { 
+    active: false, 
+    sx: 0, sy: 0, 
+    dx: 0, dy: 0, 
+    mag: 0, 
+    released: false,
+    commitTime: 0,
+    commitDir: { x: 0, y: 0 },
+  },
+  swingT: -1,
+  backliftT: -1,
+  
+  // Camera
+  viewMode: 'first', // 'first' | 'classic'
+  
+  // Settings
+  helmetOn: true,
+  reduceMotion: false,
+  muted: false,
+  
+  // Delivery
+  currentDelivery: null,
+  deliveryIndex: 0,
+  
+  // Debug
+  debug: false,
+  seed: 1,
+  
+  resetMatch() {
+    this.runs = 0;
+    this.wkts = 0;
+    this.balls = 0;
+    this.phase = 'menu';
+    this.deliveryIndex = 0;
+  },
+  
+  resetBall() {
+    this.ball = null;
+    this.hitInfo = null;
+    this.drag = { 
+      active: false, sx: 0, sy: 0, dx: 0, dy: 0, mag: 0, released: false,
+      commitTime: 0, commitDir: { x: 0, y: 0 }
+    };
+    this.swingT = -1;
+    this.backliftT = -1;
+  },
+  
+  nextBall() {
+    this.balls++;
+    this.deliveryIndex++;
+    this.resetBall();
+  },
+  
+  addRuns(r) {
+    this.runs += r;
+    if (this.runs > this.best) {
+      this.best = this.runs;
+      localStorage.setItem('cricfun3d_best', this.best);
+    }
+  },
+  
+  addWicket() {
+    this.wkts++;
+  },
+  
+  isOver() {
+    return this.wkts >= this.maxWickets || this.balls >= this.maxBalls;
+  },
+  
+  isWin() {
+    return this.runs >= this.target;
+  },
+};
+
+export const Phases = {
+  MENU: 'menu',
+  GUARD: 'guard',
+  RUNUP: 'runup',
+  FLIGHT: 'flight',
+  CONTACT: 'contact',
+  CHASE: 'chase',
+  RESULT: 'result',
+  OVER: 'over',
+  PAUSED: 'paused',
+};
