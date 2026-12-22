@@ -18,6 +18,12 @@ class Ball {
     this.vel = { x: 0, y: 0, z: 0 };
     this.bouncedSinceHit = false;
   }
+
+  reset(x, y, z, vx, vy, vz) {
+    this.pos.x = x; this.pos.y = y; this.pos.z = z;
+    this.vel.x = vx; this.vel.y = vy; this.vel.z = vz;
+    this.bouncedSinceHit = false;
+  }
 }
 
 function stepBall(ball, dt) {
@@ -123,5 +129,25 @@ describe('physics', () => {
     stepBall(ball, 1);
     const speedAfter = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
     assert(speedAfter < speedBefore);
+  });
+
+  it('SIX is false when ball bounced before crossing rope', () => {
+    ball.pos.x = 63;
+    ball.pos.z = 0;
+    ball.bouncedSinceHit = true;
+    assert.strictEqual(isSix(ball), false);
+  });
+
+  it('FOUR is false when ball has not bounced', () => {
+    ball.pos.x = 63;
+    ball.pos.z = 0;
+    ball.bouncedSinceHit = false;
+    assert.strictEqual(isFour(ball), false);
+  });
+
+  it('reset clears bouncedSinceHit', () => {
+    ball.bouncedSinceHit = true;
+    ball.reset(0, 0, 0, 0, 0, 0);
+    assert.strictEqual(ball.bouncedSinceHit, false);
   });
 });
