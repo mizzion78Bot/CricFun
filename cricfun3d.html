@@ -56,7 +56,9 @@
 <div class="overlay" id="startScreen">
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <div class="tag">3D · Timing · Power</div>
-  <button class="btn" id="startBtn">PLAY</button>
+  <button class="btn" id="startBtn" disabled>LOADING 3D…</button>
+ <div id="loadStatus" role="status">Loading the 3D pitch…</div>
+ <a href="./" style="color:#c9ffdb;padding:12px">Play the 2D game instead</a>
   <div class="howto">
     <div><b>DRAG &amp; RELEASE</b> — pull back like a real bat, then flick toward where you want to hit.</div>
     <div><b>EARLY / LATE</b> — the ball meets the bat where it is; timing decides power.</div>
@@ -71,11 +73,17 @@
   <button class="btn" id="againBtn">PLAY AGAIN</button>
 </div>
 
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js" } }
+<script>
+window.cricfunLoadFailed = function () {
+  if (window.__cricfun) return;
+  document.getElementById('startBtn').textContent = '3D UNAVAILABLE';
+  document.getElementById('loadStatus').textContent = 'The 3D pitch could not load. You can still play the 2D game below.';
+};
+window.addEventListener('error', window.cricfunLoadFailed, true);
+window.setTimeout(window.cricfunLoadFailed, 12000);
 </script>
 <script type="module">
-import * as THREE from 'three';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 
 /* ══════════════════════════════════════════════════════════════
    TUNING — the game's feel lives in these numbers
@@ -1074,6 +1082,9 @@ $('startBtn').addEventListener('click', startGame);
 $('againBtn').addEventListener('click', startGame);
 
 window.__cricfun = { S, CFG, startGame, swing, startDelivery, camera, camRig, scene, ballMesh, batsman, keeper, bowler, renderer, field };
+$('startBtn').disabled = false;
+$('startBtn').textContent = 'PLAY';
+$('loadStatus').hidden = true;
 
 requestAnimationFrame(frame);
 </script>
