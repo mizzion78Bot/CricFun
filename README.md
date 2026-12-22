@@ -1,18 +1,26 @@
-# Angry Birds Mini
+# CricFun
 
-A single-page HTML + JavaScript mini game inspired by Angry Birds.
+A fast, colourful single-page cricket game. Time your shot, find the gaps, go big.
 
-## Features
-- Drag-and-release slingshot gameplay
-- Simple physics and destructible blocks
-- Score and remaining shots tracking
-- Works as a static GitHub Pages site
+## Play
 
-## Run locally
-Open `index.html` in a browser, or serve it:
+https://mizzion78bot.github.io/test2/
 
-```bash
-python3 -m http.server 8080
-```
+## How to play
 
-Then visit `http://127.0.0.1:8080`
+- **Tap anywhere, click, or press SPACE** to swing the bat
+- Time your shot into the gold zone for a **SIX**
+- 3 wickets and the innings is over
+- Your best score is saved in the browser
+
+## Scoring
+
+- Perfect timing → **6**
+- Great timing → **4**
+- Good timing → 3 or 2
+- Scraped → 1
+- Whiff it → bowled
+
+## Tech
+
+Single-file `index.html`. Canvas 2D rendering, WebAudio sound effects (no audio files), no dependencies, mobile-first.

@@ -1,0 +1,6 @@
+node_modules/
+shot*.png
+shot*.js
+debug*.js
+test_*.js
+*.bak
