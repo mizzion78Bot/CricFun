@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a1a10">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<title>CricFun 3D</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#06110b;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none}
+  #c{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+  .hud{position:fixed;left:0;right:0;pointer-events:none;z-index:10}
+  #top{top:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;font-weight:800;letter-spacing:.5px}
+  .chip{background:rgba(4,18,11,.62);border:1px solid rgba(120,255,170,.25);padding:7px 12px;border-radius:12px;backdrop-filter:blur(6px)}
+  #score{font-size:22px}
+  #overs{font-size:13px;color:#8fd0a8;margin-top:2px;letter-spacing:2px}
+  #wkts{color:#ff7a90}
+  #right{text-align:right;font-size:12px;color:#9fe0b8;line-height:1.5}
+  #bottom{bottom:0;padding:0 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+  #timing{width:min(72vw,340px);height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;position:relative}
+  #timingFill{height:100%;width:0%;background:linear-gradient(90deg,#2aff8b,#b6ff3f);border-radius:99px}
+  #timingPerfect{position:absolute;right:14%;top:0;bottom:0;width:6%;
+    background:linear-gradient(180deg,#fff59a,#ffb703);box-shadow:0 0 12px rgba(255,213,74,.7)}
+  #msg{font-weight:900;font-size:clamp(20px,7vw,40px);text-shadow:0 4px 24px rgba(0,0,0,.65);height:0;opacity:0;transition:opacity .18s}
+  #msg.show{height:auto;opacity:1}
+  #aim{position:fixed;inset:0;pointer-events:none;z-index:9}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%,rgba(20,50,35,.92),rgba(3,10,6,.97));
+    backdrop-filter:blur(10px);z-index:20;padding:24px;text-align:center}
+  .overlay.hidden{display:none}
+  .logo{width:min(88vw,470px);height:auto;margin-bottom:6px;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}
+  .tag{color:#6f9a80;font-size:clamp(11px,3vw,13px);letter-spacing:3px;font-weight:800;text-transform:uppercase;margin-bottom:22px}
+  .btn{appearance:none;border:0;border-radius:999px;padding:17px 52px;font-size:clamp(16px,4.4vw,20px);font-weight:900;
+    letter-spacing:.6px;cursor:pointer;color:#04140a;background:linear-gradient(135deg,#9dffb8,#25d366 55%,#0fa653);
+    box-shadow:0 12px 34px rgba(37,211,102,.38),inset 0 -3px 0 rgba(0,0,0,.18);transition:transform .12s ease;margin-top:4px}
+  .btn:active{transform:scale(.95)}
+  .howto{margin-top:18px;font-size:12.5px;color:#8fb7a0;line-height:1.9;max-width:340px;text-align:left}
+  .howto b{color:#c8ffe0}
+  #endStats{font-size:15px;color:#9fe0b8;line-height:1.9;margin:4px 0 14px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud" id="top">
+  <div class="chip"><div id="score">0<span style="font-size:13px;color:#8fd0a8">/0</span></div><div id="overs">OVERS 0.0</div></div>
+  <div class="chip" id="right">BALL <span id="ballNum">0</span><br><span id="best">BEST 0</span></div>
+</div>
+
+<div class="hud" id="bottom">
+  <div id="msg"></div>
+  <div id="timing"><div id="timingFill"></div><div id="timingPerfect"></div></div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
+  <div class="tag">3D · Timing · Power</div>
+  <button class="btn" id="startBtn">PLAY</button>
+  <div class="howto">
+    <div><b>DRAG &amp; RELEASE</b> — pull back like a real bat, then flick toward where you want to hit.</div>
+    <div><b>EARLY / LATE</b> — the ball meets the bat where it is; timing decides power.</div>
+    <div><b>DIRECTION</b> — drag left = leg side, right = off side, up = loft, down = along the ground.</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
+  <h1 id="endTitle" style="font-size:26px;margin:6px 0">Innings Over</h1>
+  <div id="endStats"></div>
+  <button class="btn" id="againBtn">PLAY AGAIN</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ══════════════════════════════════════════════════════════════
+   TUNING — the game's feel lives in these numbers
+   ══════════════════════════════════════════════════════════════ */
+const CFG = {
+  boundaryR: 62,
+  pitchLen: 20.12,
+  stumpsZ: 0,
+  deliverZ: -19.6,
+  contactZ: -0.35,
+  CONTACT_T: 0.90,          // ball progress when it reaches the bat plane
+  // Timing ladder in MILLISECONDS either side of the contact moment
+  // (chai.games browser ladder, scaled by delivery pace — see research §8.2)
+  WIN: { perfect: 40, good: 90, ok: 150 },
+  MAX_EXIT: 52,             // m/s off the bat at full power (research: 45-55)
+  DRAG_K: 0.006,            // quadratic drag /m
+  REST: 0.45, FRICTION: 0.72,
+  gapMs: [1900, 950],
+  wickets: 3,
+  g: 9.81,
+};
+
+/* ── state ──────────────────────────────────────────────────── */
+const S = {
+  runs: 0, wkts: 0, balls: 0, best: +(localStorage.getItem('cricfun3d_best') || 0),
+  phase: 'idle',          // idle | runup | flight | hit | result | over
+  ball: null, hitInfo: null, t0: 0, diff: 0,
+  drag: { active: false, sx: 0, sy: 0, dx: 0, dy: 0, mag: 0, released: false },
+  swingT: -1,             // seconds since swing started
+};
+
+/* ══════════════ renderer / scene ══════════════ */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+(function sky() {
+  const c = document.createElement('canvas');
+  c.width = 8; c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, '#08110d');
+  grd.addColorStop(0.45, '#10331f');
+  grd.addColorStop(0.72, '#1d5733');
+  grd.addColorStop(1, '#2a6b40');
+  g.fillStyle = grd; g.fillRect(0, 0, 8, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+})();
+scene.fog = new THREE.Fog('#2a6b40', 120, 330);
+
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 400);
+const CAM_DEFAULT = { eye: [0, 2.85, 8.0], look: [0, 0.55, -16] };
+const camRig = {
+  eye: new THREE.Vector3(...CAM_DEFAULT.eye),
+  look: new THREE.Vector3(...CAM_DEFAULT.look),
+  eyeTarget: new THREE.Vector3(...CAM_DEFAULT.eye),
+  lookTarget: new THREE.Vector3(...CAM_DEFAULT.look),
+};
+
+scene.add(new THREE.HemisphereLight('#d8f2ff', '#2c5a38', 1.45));
+const sun = new THREE.DirectionalLight('#fff6e0', 2.4);
+sun.position.set(-18, 34, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+sun.shadow.camera.far = 120;
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+/* ══════════════ ground + pitch ══════════════ */
+function stripeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 512; i += 64) {
+    g.fillStyle = i % 128 === 0 ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,.13)';
+    g.fillRect(i, 0, 64, 512);
+  }
+  g.fillStyle = 'rgba(0,0,0,.06)';
+  for (let i = 0; i < 220; i++) {
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2 + Math.random() * 6);
+  }
+  const t = new THREE.CanvasTexture(c);
+  // without an explicit sRGB colorspace a canvas map renders ~3x too dark in
+  // the linear workflow — this is why the outfield looked like empty sky
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(10, 10);
+  t.anisotropy = 8;
+  return t;
+}
+
+const field = new THREE.Mesh(
+  new THREE.CircleGeometry(CFG.boundaryR + 16, 96),
+  new THREE.MeshStandardMaterial({ map: stripeTexture(), color: '#3fae63', roughness: 0.96, metalness: 0 })
+);
+field.rotation.x = -Math.PI / 2;
+field.receiveShadow = true;
+scene.add(field);
+
+// rope
+const rope = new THREE.Mesh(
+  new THREE.TorusGeometry(CFG.boundaryR, 0.16, 8, 128),
+  new THREE.MeshStandardMaterial({ color: '#f2f5f7', roughness: 0.7 })
+);
+rope.rotation.x = -Math.PI / 2;
+rope.position.y = 0.14;
+scene.add(rope);
+
+// pitch strip
+const pitch = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.05, CFG.pitchLen + 4),
+  new THREE.MeshStandardMaterial({ color: '#b99a63', roughness: 0.95 })
+);
+pitch.rotation.x = -Math.PI / 2;
+pitch.position.set(0, 0.012, -CFG.pitchLen / 2);
+pitch.receiveShadow = true;
+scene.add(pitch);
+
+// creases
+function crease(z) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.05, 0.06),
+    new THREE.MeshBasicMaterial({ color: '#f4f7f8' })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, 0.02, z);
+  scene.add(m);
+}
+[0.4, -1.0, -CFG.pitchLen + 1.0, -CFG.pitchLen + 0.4].forEach(crease);
+
+/* ══════════════ stumps ══════════════ */
+function makeStumps(z, flip = false) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: '#f6efdc', roughness: 0.65 });
+  for (let i = -1; i <= 1; i++) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.72, 8), mat);
+    s.position.set(i * 0.115, 0.36, 0);
+    s.castShadow = true;
+    g.add(s);
+  }
+  const bail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.016, 0.016), mat);
+  bail.position.set(0, 0.728, 0);
+  g.add(bail);
+  g.position.set(0, 0, z);
+  scene.add(g);
+  return g;
+}
+const nearStumps = makeStumps(CFG.stumpsZ);
+const farStumps = makeStumps(-CFG.pitchLen + 0.4);
+
+/* ══════════════ players (procedural low-poly) ══════════════ */
+function limb(len, rad, color) {
+  const m = new THREE.Mesh(
+    new THREE.CapsuleGeometry(rad, len, 4, 8),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
+  );
+  m.castShadow = true;
+  return m;
+}
+
+function makeBatsman() {
+  const g = new THREE.Group();
+  const kit = '#f2f5f7', pad = '#e9eef2';
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10),
+    new THREE.MeshStandardMaterial({ color: kit, roughness: 0.75 }));
+  torso.position.y = 0.92; torso.castShadow = true; g.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12),
+    new THREE.MeshStandardMaterial({ color: '#c98b63', roughness: 0.85 }));
+  head.position.y = 1.36; head.castShadow = true; g.add(head);
+
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.163, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: '#123c8c', roughness: 0.35, metalness: 0.15 }));
+  helmet.position.y = 1.4; g.add(helmet);
+  const grill = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.03),
+    new THREE.MeshStandardMaterial({ color: '#9aa6ad', metalness: 0.6, roughness: 0.4 }));
+  grill.position.set(0, 1.31, 0.13); g.add(grill);
+
+  const padL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.4, 4, 8),
+    new THREE.MeshStandardMaterial({ color: pad, roughness: 0.85 }));
+  padL.position.set(-0.1, 0.28, 0.04); padL.castShadow = true; g.add(padL);
+  const padR = padL.clone(); padR.position.x = 0.1; g.add(padR);
+
+  // arms + bat pivot
+  const armL = limb(0.3, 0.055, '#f2f5f7');
+  armL.position.set(-0.24, 1.05, 0.02); armL.rotation.z = 0.28; g.add(armL);
+
+  const batPivot = new THREE.Group();
+  batPivot.position.set(0.24, 1.0, 0.03);
+  const armR = limb(0.28, 0.055, '#f2f5f7');
+  armR.position.set(0, -0.1, 0); armR.rotation.z = -0.15; batPivot.add(armR);
+
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.3, 8),
+    new THREE.MeshStandardMaterial({ color: '#2c2c2c', roughness: 0.6 }));
+  handle.position.y = -0.32; batPivot.add(handle);
+
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.55, 0.035),
+    new THREE.MeshStandardMaterial({ color: '#e8cfa0', roughness: 0.55 }));
+  blade.position.y = -0.75; blade.castShadow = true; batPivot.add(blade);
+
+  const batStripe = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.06, 0.037),
+    new THREE.MeshStandardMaterial({ color: '#c62b45', roughness: 0.5 }));
+  batStripe.position.y = -0.52; batPivot.add(batStripe);
+
+  g.add(batPivot);
+  g.position.set(0.3, 0, 1.15);
+  g.rotation.y = Math.PI - 0.30;
+  scene.add(g);
+  return { group: g, batPivot, torso, head };
+}
+
+function makeFielder(x, z, color = '#f2f5f7') {
+  const g = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.185, 0.4, 4, 8),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+  torso.position.y = 0.88; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10),
+    new THREE.MeshStandardMaterial({ color: '#c98b63', roughness: 0.9 }));
+  head.position.y = 1.29; head.castShadow = true; g.add(head);
+  for (const s of [-1, 1]) {
+    const l = limb(0.34, 0.052, '#132a63');
+    l.position.set(s * 0.09, 0.34, 0); g.add(l);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return { group: g, home: new THREE.Vector3(x, 0, z), t: 0, target: new THREE.Vector3(x, 0, z) };
+}
+
+const batsman = makeBatsman();
+
+const FIELD_POS = [
+  [-24, -34], [24, -34], [-34, -6], [34, -6],
+  [-16, 26], [16, 26], [-40, 18], [40, 18],
+];
+const fielders = FIELD_POS.map(([x, z], i) => makeFielder(x, z, i % 2 ? '#eef3f6' : '#dfe8ef'));
+const keeper = makeFielder(0, -CFG.pitchLen - 1.9, '#ffd166');
+const bowler = makeFielder(0, -CFG.pitchLen + 2.2, '#f2f5f7');
+
+/* ══════════════ ball ══════════════ */
+const ballMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.036, 20, 16),
+  new THREE.MeshStandardMaterial({ color: '#c0202e', roughness: 0.45 })
+);
+ballMesh.castShadow = true;
+ballMesh.visible = false;
+scene.add(ballMesh);
+
+// seam ring
+const seam = new THREE.Mesh(
+  new THREE.TorusGeometry(0.0365, 0.0035, 6, 24),
+  new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.7 })
+);
+seam.rotation.y = Math.PI / 2;
+ballMesh.add(seam);
+
+// trail
+const TRAIL_N = 26;
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+const trailMat = new THREE.LineBasicMaterial({ color: '#ff9db0', transparent: true, opacity: 0.5 });
+const trail = new THREE.Line(trailGeo, trailMat);
+trail.frustumCulled = false;
+scene.add(trail);
+const trailPts = [];
+
+/* ══════════════ goal ring (perfect contact zone) ══════════════ */
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(0.2, 0.26, 40),
+  new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0, side: THREE.DoubleSide })
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.set(0, 0.02, CFG.contactZ);
+scene.add(ring);
+
+/* ══════════════ aim indicator ══════════════ */
+const aimBar = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.02, 0.02, 1, 6),
+  new THREE.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.9 })
+);
+aimBar.visible = false;
+scene.add(aimBar);
+
+/* ══════════════ audio ══════════════ */
+let actx = null, master = null;
+function audio() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain();
+    master.gain.value = 0.5;
+    master.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(f, dur, type = 'sine', vol = 0.3, when = 0) {
+  const a = audio(); const o = a.createOscillator(); const g = a.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, a.currentTime + when);
+  g.gain.linearRampToValueAtTime(vol, a.currentTime + when + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + when + dur);
+  o.connect(g); g.connect(master);
+  o.start(a.currentTime + when); o.stop(a.currentTime + when + dur + 0.05);
+}
+function noise(dur, vol, freq, q = 1.2) {
+  const a = audio();
+  const len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+  const g = a.createGain(); g.gain.value = vol;
+  src.connect(bp); bp.connect(g); g.connect(master);
+  src.start();
+}
+function crowd(level = 0.35, dur = 1.6) {
+  const a = audio();
+  const len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  let env = 0;
+  for (let i = 0; i < len; i++) {
+    const x = i / len;
+    env = Math.sin(Math.PI * Math.min(1, x * 2.2)) * Math.pow(1 - x, 0.6);
+    d[i] = (Math.random() * 2 - 1) * env;
+  }
+  const src = a.createBufferSource(); src.buffer = buf;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
+  const g = a.createGain(); g.gain.value = level;
+  src.connect(lp); lp.connect(g); g.connect(master);
+  src.start();
+}
+
+/* ══════════════ HUD ══════════════ */
+const $ = id => document.getElementById(id);
+const scoreEl = $('score'), oversEl = $('overs'), ballNumEl = $('ballNum'),
+      bestEl = $('best'), msgEl = $('msg'), fillEl = $('timingFill');
+bestEl.textContent = 'BEST ' + S.best;
+
+function setHud() {
+  scoreEl.innerHTML = `${S.runs}<span style="font-size:13px;color:#8fd0a8">/${S.wkts}</span>`;
+  oversEl.textContent = `OVERS ${Math.floor(S.balls / 6)}.${S.balls % 6}`;
+  ballNumEl.textContent = S.balls;
+  bestEl.textContent = 'BEST ' + S.best;
+}
+function flash(text, color = '#d9ffe8') {
+  msgEl.textContent = text;
+  msgEl.style.color = color;
+  msgEl.classList.add('show');
+  clearTimeout(flash._t);
+  flash._t = setTimeout(() => msgEl.classList.remove('show'), 1400);
+}
+
+/* ══════════════ helpers ══════════════ */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ══════════════ delivery ══════════════ */
+// flightT is the design knob; speed is derived from it (research §8.4).
+// swing = lateral movement in metres over the 18 m journey (+ to off side).
+const BALL_TYPES = [
+  { name: 'stock',      flightT: [1.15, 1.30], bounce: [0.55, 0.65], swing: [-0.05,  0.05], lift: 0.00, seam: 0.0 },
+  { name: 'outswinger', flightT: [1.20, 1.35], bounce: [0.55, 0.65], swing: [ 0.35,  0.55], lift: 0.00, seam: 1.0 },
+  { name: 'inswinger',  flightT: [1.20, 1.35], bounce: [0.55, 0.65], swing: [-0.55, -0.35], lift: 0.00, seam: -1.0 },
+  { name: 'bouncer',    flightT: [1.05, 1.15], bounce: [0.30, 0.40], swing: [-0.05,  0.05], lift: 0.55, seam: 0.0 },
+  { name: 'yorker',     flightT: [1.05, 1.15], bounce: [0.92, 0.98], swing: [-0.05,  0.05], lift: -0.30, seam: 0.0 },
+  { name: 'slower',     flightT: [1.55, 1.80], bounce: [0.55, 0.65], swing: [-0.10,  0.10], lift: 0.05, seam: 0.4 },
+  { name: 'offspin',    flightT: [1.55, 1.75], bounce: [0.50, 0.60], swing: [ 0.30,  0.50], lift: 0.15, seam: -0.7 },
+  { name: 'legspin',    flightT: [1.60, 1.80], bounce: [0.45, 0.58], swing: [-0.60, -0.35], lift: 0.15, seam: 0.7 },
+];
+
+const DIST = Math.abs(CFG.deliverZ - CFG.contactZ);
+
+function startDelivery() {
+  S.balls++;
+  S.diff = clamp(S.balls / 24, 0, 1);          // difficulty 0..1
+  const t = BALL_TYPES[Math.floor(Math.random() * BALL_TYPES.length)];
+  // pace ramps the flight time down toward the fast end of the type's range
+  const dur = lerp(t.flightT[0], t.flightT[1], 1 - S.diff * 0.75);
+  const speed = DIST / dur;
+  S.speedFactor = 1.25 / dur;                   // 1.0 at a 1.25 s stock ball
+
+  S.ball = {
+    type: t, speed, dur, t: 0,
+    z: CFG.deliverZ, x: rand(-0.16, 0.16), y: 2.15,
+    swingM: lerp(t.swing[0], t.swing[1], Math.random()),
+    bounceAt: lerp(t.bounce[0], t.bounce[1], Math.random()),
+    bounced: false, vx: 0, vy: 0, vz: 0,
+    live: true, seamAng: t.seam,
+  };
+  S.phase = 'flight';
+  S.t0 = performance.now();
+  S.swingT = -1;
+  S.slowmo = false; S.slowmoUsed = false;
+  ballMesh.visible = true;
+  trailPts.length = 0;
+  setHud();
+
+  // bowler runs in
+  bowler.t = 0;
+  bowler.target.set(0, 0, -CFG.pitchLen + 2.2);
+}
+
+function ballAt(b, tt) {
+  // tt: 0..1 progress. Straight-ish with a bounce and lateral swing.
+  const p = tt;
+  const z = lerp(CFG.deliverZ, CFG.contactZ, p);
+
+  // height: release 2.15 → bounce point → rises to ~0.7 at contact
+  let y;
+  const ba = b.bounceAt;
+  if (p < ba) {
+    y = lerp(2.15, 0.055, Math.pow(p / ba, 1.5));
+  } else {
+    const q = (p - ba) / (1 - ba);
+    y = lerp(0.055, 0.72 + b.type.lift * 0.55, Math.pow(q, 0.62));
+  }
+
+  // lateral: swing grows toward the batsman (metres, from the ball table)
+  const x = b.x + b.swingM * Math.pow(p, 2.2);
+  return { x, y: Math.max(0.036, y), z, p };
+}
+
+function updateBall(now) {
+  if (!S.ball) return;
+  const b = S.ball;
+  if (S.phase !== 'flight') return;
+
+  const elapsed = (now - S.t0) / 1000;
+  b.t = clamp(elapsed / b.dur, 0, 1.35);
+
+  const pos = ballAt(b, Math.min(b.t, 1));
+  ballMesh.position.set(pos.x, pos.y, pos.z);
+
+  // bounce dust
+  if (!b.bounced && b.t >= b.bounceAt) {
+    b.bounced = true;
+    noise(0.18, 0.22, 900, 0.8);
+    dust(pos.x, pos.z);
+    camShake(0.06);
+  }
+
+  // trail
+  trailPts.push(pos.x, pos.y, pos.z);
+  if (trailPts.length > TRAIL_N * 3) trailPts.splice(0, trailPts.length - TRAIL_N * 3);
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailPts), 3));
+  trailGeo.attributes.position.needsUpdate = true;
+
+  // perfect-zone ring fades in as ball approaches contact
+  const near = 1 - clamp(Math.abs(b.t - CFG.CONTACT_T) / 0.3, 0, 1);
+  ring.material.opacity = near * 0.85;
+
+  // timing bar
+  fillEl.style.width = (b.t * 100).toFixed(1) + '%';
+
+  // seam rotation telegraphs swing direction — the one cue nobody else ships
+  if (b.seamAng) {
+    ballMesh.rotation.z = b.t * b.seamAng * 6.2 + (b.seamAng > 0 ? 0.5 : -0.5);
+    ballMesh.rotation.x += 0.12;
+  }
+
+  if (b.t >= 1.06 && b.live) resolveMiss();
+}
+
+/* ══════════════ shot ══════════════ */
+function swing() {
+  if (S.phase !== 'flight' || !S.ball) return;
+  S.swingT = 0;
+  batsman.swing = 0;
+
+  const b = S.ball;
+  // Timing measured in ms against the predicted contact moment, NOT ball progress.
+  const contactMs = S.t0 + b.dur * 1000 * CFG.CONTACT_T;
+  const errMs = performance.now() - contactMs;          // <0 early, >0 late
+  const absErr = Math.abs(errMs);
+  // ladder scales with pace: faster ball = tighter window (research §8.2)
+  const w = 0.9 / (S.speedFactor || 1);
+  const bucket = absErr <= CFG.WIN.perfect * w ? 'perfect'
+               : absErr <= CFG.WIN.good * w    ? 'good'
+               : absErr <= CFG.WIN.ok * w      ? 'ok'
+               : 'miss';
+
+  if (bucket === 'miss') {
+    flash(errMs > 0 ? 'TOO LATE' : 'TOO EARLY', '#ff9db0');
+    noise(0.1, 0.18, 2000, 2);
+    return;
+  }
+  const timingMult = bucket === 'perfect' ? 1.0 : bucket === 'good' ? 0.85 : 0.55;
+
+  // ── contact geometry in bat-local space (research §8.3) ──
+  const d = S.drag;
+  const haveDrag = d.mag > 6;
+  // u = lateral offset across the blade face, cm (− heel .. + toe)
+  const u = clamp((haveDrag ? d.dx : rand(-14, 14)) / 160, -1, 1) * 7;
+  // v = how high up the blade the ball met it, cm (− below middle .. + above splice)
+  const v = clamp((haveDrag ? -d.dy : rand(-20, 20)) / 160, -1, 1) * 16;
+
+  // azimuth deviation from lateral offset: cubic-ish falloff outside ±2 cm
+  const au = Math.abs(u);
+  const uDev = au <= 2 ? au * 5
+            : au <= 4 ? 10 + (au - 2) * 6
+            : au <= 6 ? 22 + (au - 4) * 9
+            : 40 + Math.min(1, (au - 6) / 2) * 30;
+  const uPow = au <= 2 ? 1.0 - (au / 2) * 0.06
+            : au <= 4 ? 0.94 - ((au - 2) / 2) * 0.19
+            : au <= 6 ? 0.75 - ((au - 4) / 2) * 0.30
+            : 0.45 - Math.min(1, (au - 6) / 2) * 0.30;
+
+  // launch angle + power from where on the blade it struck
+  let elevDeg, vPow;
+  if (v <= 10)      { elevDeg = 8 + ((v + 16) / 26) * 10; vPow = 1.0; }
+  else if (v <= 14) { elevDeg = 14 + ((v - 10) / 4) * 12;  vPow = 0.90; }
+  else if (v <= 18) { elevDeg = 30 + ((v - 14) / 4) * 25;  vPow = 0.70 - ((v - 14) / 4) * 0.15; }
+  else              { elevDeg = 60 + Math.min(1, (v - 18) / 8) * 25; vPow = 0.25; }
+
+  // timing → azimuth bias + loft bias (early drags to leg, late slices to off)
+  const eSign = errMs < 0 ? -1 : 1;
+  const eAmt = clamp(absErr / 150, 0, 1);
+  const azBias = eSign * (absErr <= 90 ? 10 : 22) * (0.55 + 0.45 * eAmt);
+  const loftBias = eSign * (absErr <= 90 ? 4 : 7);
+
+  const power = clamp(timingMult * vPow * uPow, 0, 1);
+  const pace = CFG.MAX_EXIT * power;
+
+  // world-space launch vector: −Z is straight down the ground toward the bowler
+  const yaw = THREE.MathUtils.degToRad((u > 0 ? uDev : -uDev) + azBias);
+  const elev = THREE.MathUtils.degToRad(clamp(elevDeg + loftBias, -10, 85));
+
+  const vy = Math.sin(elev) * pace;
+  const horiz = Math.cos(elev) * pace;
+  const vz = -Math.cos(yaw) * horiz;
+  const vx = Math.sin(yaw) * horiz;
+
+  b.live = false;
+  b.vx = vx; b.vy = vy; b.vz = vz;
+  b.px = ballMesh.position.x; b.py = ballMesh.position.y; b.pz = ballMesh.position.z;
+
+  S.hitInfo = { power, bucket, errMs, u, v, elevDeg, yaw };
+  S.phase = 'hit';
+  S.hitT0 = performance.now();
+
+  // feedback: cue on frame 0, then freeze 50 ms (research §5)
+  noise(0.09, 0.5, 2300, 1.6);
+  tone(140, 0.18, 'triangle', 0.22);
+  hitStop(bucket);
+  camShake(bucket === 'perfect' ? 0.4 : bucket === 'good' ? 0.25 : 0.12);
+  spark(b.px, b.py, b.pz, power);
+
+  const edgey = Math.abs(u) > 4.5 || v > 14;
+  const label = bucket === 'perfect' ? 'PERFECT' : edgey ? 'EDGE'
+              : bucket === 'good' ? 'GOOD' : errMs < 0 ? 'EARLY' : 'LATE';
+  flash(label, bucket === 'perfect' ? '#ffe066' : edgey ? '#ff9db0' : '#d9ffe8');
+
+  // camera: follow the ball
+  camRig.eyeTarget.set(ballMesh.position.x * 0.35, 3.2, 8.2);
+  camRig.lookTarget.set(0, 1.0, -8);
+}
+
+function resolveMiss() {
+  if (!S.ball) return;
+  const b = S.ball;
+  b.live = false;
+
+  const pos = ballAt(b, 1);
+  ballMesh.position.set(pos.x, pos.y, pos.z);
+
+  // did it hit the stumps?
+  const hitStumps = Math.abs(pos.x) < 0.17 && pos.y < 0.78;
+  S.phase = 'result';
+  if (hitStumps) {
+    S.wkts++;
+    noise(0.22, 0.45, 1400, 0.7);
+    tone(90, 0.35, 'square', 0.3);
+    flash('BOWLED!', '#ff7a90');
+    camShake(0.3);
+    stumpsFly();
+  } else {
+    noise(0.16, 0.25, 700, 0.8);
+    flash('DOT BALL', '#9fd8ff');
+  }
+  setHud();
+  endBall();
+}
+
+/* ══════════════ hit flight ══════════════ */
+let vec = new THREE.Vector3();
+function updateHit(now) {
+  const b = S.ball;
+  if (S.phase !== 'hit') return;
+  const dt = Math.min(0.033, (now - (window.__last || now)) / 1000);
+  window.__last = now;
+
+  const timeScale = S.slowmo ? 0.25 : 1;      // research: 0.25 on sixes
+  const h = dt * timeScale;
+
+  // gravity + quadratic drag (k = 0.006 /m)
+  const sp = Math.hypot(b.vx, b.vy, b.vz);
+  const drag = CFG.DRAG_K * sp * h;
+  b.vx -= b.vx * drag; b.vy -= b.vy * drag; b.vz -= b.vz * drag;
+  b.vy -= CFG.g * h;
+
+  b.px += b.vx * h; b.py += b.vy * h; b.pz += b.vz * h;
+
+  if (b.py <= 0.036) {                        // bounce
+    b.py = 0.036;
+    b.vy = -b.vy * CFG.REST;
+    b.vx *= CFG.FRICTION; b.vz *= CFG.FRICTION;
+    if (Math.abs(b.vy) < 0.8) { b.vy = 0; landed(); }
+    dust(b.px, b.pz);
+    noise(0.1, 0.16, 520, 0.7);
+  }
+
+  ballMesh.position.set(b.px, b.py, b.pz);
+  ballMesh.rotation.x += 0.25 * h * 10;
+
+  trailPts.push(b.px, b.py, b.pz);
+  if (trailPts.length > TRAIL_N * 3) trailPts.splice(0, trailPts.length - TRAIL_N * 3);
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailPts), 3));
+  trailGeo.attributes.position.needsUpdate = true;
+
+  // follow cam: glide behind, tilt only slightly, always keep the ground in shot
+  const camX = clamp(b.px * 0.18, -4.5, 4.5);
+  camRig.eyeTarget.set(camX, 3.3 + clamp(b.py * 0.05, 0, 1.1), 8.2);
+  camRig.lookTarget.set(
+    b.px * 0.55,
+    clamp(1.15 + b.py * 0.22, 0.9, 3.2),
+    clamp(b.pz * 0.45, -34, 0));
+
+  // boundary?
+  const r = Math.hypot(b.px, b.pz);
+  if (r >= CFG.boundaryR - 0.3) {
+    boundary(b.py > 0.25);
+    return;
+  }
+  // fielders chase
+  chaseFielders(h);
+}
+
+function landed() {
+  if (S.phase !== 'hit') return;
+  S.phase = 'result';
+  noise(0.12, 0.2, 520, 0.7);
+  dust(S.ball.px, S.ball.pz);
+  // runs from distance to the rope
+  const r = Math.hypot(S.ball.px, S.ball.pz);
+  const runs = r > CFG.boundaryR * 0.72 ? 3 : r > CFG.boundaryR * 0.45 ? 2 : 1;
+  scoreRuns(runs, runs >= 2 ? '2 RUNS' : '1 RUN');
+  endBall();
+}
+
+function boundary(six) {
+  if (S.phase !== 'hit') return;
+  S.phase = 'result';
+  if (six) {
+    scoreRuns(6, 'SIX!', '#ffe066');
+    crowd(0.5, 2.2);
+    tone(523, 0.12, 'square', 0.2, 0.02);
+    tone(659, 0.12, 'square', 0.2, 0.14);
+    tone(784, 0.22, 'square', 0.2, 0.26);
+    spark(S.ball.px, S.ball.py, S.ball.pz, 1);
+    camShake(0.4);
+  } else {
+    scoreRuns(4, 'FOUR!', '#7dffb0');
+    crowd(0.32, 1.5);
+    noise(0.2, 0.35, 1200, 0.8);
+  }
+  endBall();
+}
+
+function scoreRuns(n, label, color = '#d9ffe8') {
+  S.runs += n;
+  if (S.runs > S.best) { S.best = S.runs; localStorage.setItem('cricfun3d_best', S.best); }
+  flash(label, color);
+  setHud();
+}
+
+function endBall() {
+  ballMesh.visible = false;
+  ring.material.opacity = 0;
+  aimBar.visible = false;
+  S.ball = null;
+  S.slowmo = false;
+  // reset camera
+  camRig.eyeTarget.set(...CAM_DEFAULT.eye);
+  camRig.lookTarget.set(...CAM_DEFAULT.look);
+
+  if (S.wkts >= CFG.wickets) {
+    S.phase = 'over';
+    setTimeout(showEnd, 700);
+    return;
+  }
+  S.phase = 'idle';
+  const gap = lerp(CFG.gapMs[0], CFG.gapMs[1], S.diff);
+  setTimeout(() => { if (S.phase === 'idle') startDelivery(); }, gap);
+}
+
+/* ══════════════ fielders ══════════════ */
+function chaseFielders(h) {
+  const b = S.ball;
+  const spot = new THREE.Vector3(b.px + b.vx * 0.35, 0, b.pz + b.vz * 0.35);
+  let nearest = null, nd = 1e9;
+  for (const f of fielders) {
+    const d = f.group.position.distanceTo(spot);
+    if (d < nd) { nd = d; nearest = f; }
+  }
+  for (const f of fielders.concat([keeper])) {
+    const target = f === nearest ? spot : f.home;
+    f.target.copy(target);
+    const dir = f.target.clone().sub(f.group.position);
+    const dist = dir.length();
+    if (dist > 0.15) {
+      dir.normalize();
+      const spd = (f === nearest ? 8.4 : 4.2) * h;
+      f.group.position.addScaledVector(dir, Math.min(spd, dist));
+      f.group.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+  }
+  // catch check
+  if (b.py > 0.3 && b.py < 2.6 && nearest) {
+    const d3 = nearest.group.position.distanceTo(new THREE.Vector3(b.px, b.py, b.pz));
+    if (d3 < 1.15 && b.vy < 0) {
+      S.phase = 'result';
+      S.wkts++;
+      flash('CAUGHT!', '#ff7a90');
+      noise(0.18, 0.4, 1500, 0.9);
+      camShake(0.35);
+      S.ball = null; ballMesh.visible = false;
+      setHud();
+      endBall();
+    }
+  }
+}
+
+/* ══════════════ effects ══════════════ */
+const dustGeo = new THREE.BufferGeometry();
+const DUST_N = 60;
+dustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DUST_N * 3), 3));
+const dustMat = new THREE.PointsMaterial({ color: '#cfd8b8', size: 0.09, transparent: true, opacity: 0.75 });
+const dustPoints = new THREE.Points(dustGeo, dustMat);
+dustPoints.frustumCulled = false;
+scene.add(dustPoints);
+const dustState = Array.from({ length: DUST_N }, () => ({ life: 0, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0 }));
+
+function dust(x, z) {
+  let spawned = 0;
+  for (const p of dustState) {
+    if (p.life > 0) continue;
+    p.life = rand(0.35, 0.7);
+    p.x = x + rand(-0.15, 0.15); p.y = 0.05; p.z = z + rand(-0.15, 0.15);
+    p.vx = rand(-1.4, 1.4); p.vy = rand(0.6, 2.2); p.vz = rand(-1.4, 1.4);
+    if (++spawned > 10) break;
+  }
+}
+function updateDust(dt) {
+  const pos = dustGeo.attributes.position.array;
+  for (let i = 0; i < DUST_N; i++) {
+    const p = dustState[i];
+    if (p.life > 0) {
+      p.life -= dt;
+      p.vy -= 6 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.02) { p.y = 0.02; p.vy = 0; }
+    }
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.life > 0 ? p.y : -10; pos[i * 3 + 2] = p.z;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+}
+
+const sparkGeo = new THREE.BufferGeometry();
+const SPARK_N = 40;
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARK_N * 3), 3));
+const sparkMat = new THREE.PointsMaterial({ color: '#ffe066', size: 0.12, transparent: true, opacity: 0.9 });
+const sparks = new THREE.Points(sparkGeo, sparkMat);
+sparks.frustumCulled = false;
+scene.add(sparks);
+const sparkState = Array.from({ length: SPARK_N }, () => ({ life: 0, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0 }));
+function spark(x, y, z, power) {
+  for (const p of sparkState) {
+    p.life = rand(0.25, 0.5) * (0.6 + power);
+    p.x = x; p.y = y; p.z = z;
+    p.vx = rand(-6, 6); p.vy = rand(1, 7); p.vz = rand(-6, 6);
+  }
+}
+function updateSparks(dt) {
+  const pos = sparkGeo.attributes.position.array;
+  for (let i = 0; i < SPARK_N; i++) {
+    const p = sparkState[i];
+    if (p.life > 0) {
+      p.life -= dt; p.vy -= 12 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    }
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.life > 0 ? p.y : -10; pos[i * 3 + 2] = p.z;
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+}
+
+let shake = 0;
+function camShake(v) { shake = Math.min(0.5, shake + v); }
+let hitstop = 0;
+function hitStop(bucket) {
+  hitstop = bucket === 'perfect' ? 0.05 : bucket === 'good' ? 0.033 : 0.018;
+}
+
+function stumpsFly() {
+  const s = nearStumps.children;
+  for (let i = 0; i < 3; i++) {
+    s[i].rotation.x = rand(-0.9, 0.9);
+    s[i].position.y = 0.28;
+    s[i].position.z += rand(-0.1, 0.1);
+  }
+}
+function resetStumps() {
+  const s = nearStumps.children;
+  for (let i = 0; i < 3; i++) {
+    s[i].rotation.x = 0;
+    s[i].position.set((i - 1) * 0.115, 0.36, 0);
+  }
+}
+
+/* ══════════════ input ══════════════ */
+function pointerDown(e) {
+  if (S.phase !== 'flight' && S.phase !== 'idle') return;
+  const t = e.touches ? e.touches[0] : e;
+  S.drag.active = true; S.drag.sx = t.clientX; S.drag.sy = t.clientY;
+  S.drag.dx = 0; S.drag.dy = 0; S.drag.mag = 0; S.drag.released = false;
+  aimBar.visible = false;
+}
+function pointerMove(e) {
+  if (!S.drag.active) return;
+  const t = e.touches ? e.touches[0] : e;
+  S.drag.dx = t.clientX - S.drag.sx;
+  S.drag.dy = t.clientY - S.drag.sy;
+  S.drag.mag = Math.hypot(S.drag.dx, S.drag.dy);
+  if (S.drag.mag > 8) {
+    aimBar.visible = true;
+    const start = new THREE.Vector3(ballMesh.position.x, 0.1, ballMesh.position.z);
+    const dir = new THREE.Vector3(S.drag.dx * 0.04, 0.05, -Math.max(0.4, S.drag.mag * 0.042));
+    const end = start.clone().add(dir.normalize().multiplyScalar(6));
+    aimBar.position.copy(start.clone().add(end).multiplyScalar(0.5));
+    aimBar.scale.set(1, 6, 1);
+    aimBar.lookAt(end);
+    aimBar.rotateX(Math.PI / 2);
+    aimBar.material.color.set(S.drag.dy < -40 ? '#7dffb0' : '#ffd54a');
+  }
+}
+function pointerUp(e) {
+  if (!S.drag.active) return;
+  S.drag.active = false;
+  S.drag.released = true;
+  if (S.SWING_ON_RELEASE !== false) swing();
+  aimBar.visible = false;
+}
+
+let battingPointer = null;
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', e => {
+  if (battingPointer !== null || !e.isPrimary || e.button !== 0) return;
+  pointerDown(e);
+  if (!S.drag.active) return;
+  battingPointer = e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (battingPointer === e.pointerId) pointerMove(e);
+});
+canvas.addEventListener('pointerup', e => {
+  if (battingPointer !== e.pointerId) return;
+  battingPointer = null;
+  pointerMove(e);
+  pointerUp(e);
+});
+function cancelBattingPointer(e) {
+  if (battingPointer !== e.pointerId) return;
+  battingPointer = null;
+  Object.assign(S.drag, { active: false, released: false, dx: 0, dy: 0, mag: 0 });
+  aimBar.visible = false;
+}
+canvas.addEventListener('pointercancel', cancelBattingPointer);
+canvas.addEventListener('lostpointercapture', cancelBattingPointer);
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); swing(); }
+});
+
+/* ══════════════ animation ══════════════ */
+function animateBatsman(dt) {
+  const bp = batsman.batPivot;
+  if (S.swingT >= 0 && S.swingT < 0.5) {
+    S.swingT += dt;
+    const k = clamp(S.swingT / 0.28, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);       // ease-out
+    bp.rotation.x = lerp(-0.45, 1.35, e);
+    bp.rotation.z = lerp(0.95, -0.45, e);
+    batsman.group.rotation.y = lerp(Math.PI - 0.30, Math.PI + 0.55, e);
+  } else if (S.swingT >= 0.5) {
+    S.swingT = -1;
+    bp.rotation.x = -0.45; bp.rotation.z = 0.95; batsman.group.rotation.y = Math.PI - 0.30;
+  } else {
+    bp.rotation.x = lerp(bp.rotation.x, -0.45, 0.12);
+    bp.rotation.z = lerp(bp.rotation.z, 0.95, 0.12);
+    batsman.group.rotation.y = lerp(batsman.group.rotation.y, Math.PI - 0.30, 0.12);
+  }
+}
+
+function animateBowler(dt) {
+  if (S.phase !== 'flight' && S.phase !== 'idle') return;
+  const p = S.ball ? clamp(S.ball.t * 1.15, 0, 1) : 0;
+  const z = lerp(-CFG.pitchLen + 2.2, -CFG.pitchLen + 0.9, p);
+  bowler.group.position.z = z;
+  bowler.group.position.y = Math.abs(Math.sin(p * Math.PI * 4)) * 0.05;
+  bowler.group.rotation.y = Math.PI;
+}
+
+let slowmoTimer = 0;
+function updateCamera(dt) {
+  camRig.eye.lerp(camRig.eyeTarget, 0.09);
+  camRig.look.lerp(camRig.lookTarget, 0.12);
+  camera.position.copy(camRig.eye);
+  if (shake > 0.001) {
+    camera.position.x += rand(-shake, shake) * 0.28;
+    camera.position.y += rand(-shake, shake) * 0.28;
+    shake *= 0.86;
+  }
+  camera.lookAt(camRig.look);
+}
+
+/* ══════════════ loop ══════════════ */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+
+  if (hitstop > 0) { hitstop -= dt; dt *= 0.25; }
+
+  if (S.phase === 'flight') updateBall(now);
+  if (S.phase === 'hit') updateHit(now);
+
+  animateBatsman(dt);
+  animateBowler(dt);
+  updateDust(dt);
+  updateSparks(dt);
+  updateCamera(dt);
+
+  // slow-mo fires ONCE per ball for a big hit, then releases (never latch)
+  if (S.phase === 'hit' && S.hitInfo && !S.slowmoUsed
+      && S.hitInfo.bucket === 'perfect' && ballMesh.position.y > 4) {
+    S.slowmo = true; S.slowmoUsed = true; slowmoTimer = 0;
+  }
+  if (S.slowmo) {
+    slowmoTimer += dt;
+    if (slowmoTimer > 0.9) { S.slowmo = false; }
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* ══════════════ resize ══════════════ */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = h > w ? 66 : 52;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* ══════════════ boot ══════════════ */
+function startGame() {
+  audio();
+  S.runs = 0; S.wkts = 0; S.balls = 0; S.phase = 'idle';
+  resetStumps();
+  setHud();
+  $('startScreen').classList.add('hidden');
+  $('endScreen').classList.add('hidden');
+  flash('PLAY!', '#7dffb0');
+  setTimeout(() => { if (S.phase === 'idle') startDelivery(); }, 650);
+}
+
+function showEnd() {
+  $('endStats').innerHTML = `SCORE <b>${S.runs}</b> in ${Math.floor(S.balls / 6)}.${S.balls % 6} overs<br>BEST ${S.best}`;
+  $('endScreen').classList.remove('hidden');
+}
+
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+
+window.__cricfun = { S, CFG, startGame, swing, startDelivery, camera, camRig, scene, ballMesh, batsman, keeper, bowler, renderer, field };
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
