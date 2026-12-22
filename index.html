@@ -13,17 +13,14 @@
   canvas{display:block;touch-action:none}
 
   .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    background:rgba(4,12,8,.9);backdrop-filter:blur(8px);z-index:20;padding:24px;text-align:center}
+    background:radial-gradient(circle at 50% 30%,rgba(20,50,35,.92),rgba(3,10,6,.97));
+    backdrop-filter:blur(10px);z-index:20;padding:24px;text-align:center}
   .overlay.hidden{display:none}
 
   .logo{width:min(78vw,380px);height:auto;margin-bottom:10px;filter:drop-shadow(0 8px 26px rgba(255,77,109,.28))}
-  #endScreen .logo{width:min(62vw,300px);margin-bottom:6px}
-  h1{font-size:clamp(34px,10vw,64px);font-weight:900;letter-spacing:-2px;line-height:1;
-     background:linear-gradient(135deg,#9dffb8,#25d366 45%,#0aa84f);-webkit-background-clip:text;
-     background-clip:text;color:transparent;margin-bottom:6px}
+  #endScreen .logo{width:min(52vw,240px);margin-bottom:2px;opacity:.95}
   .tag{color:#6f9a80;font-size:clamp(11px,3vw,13px);letter-spacing:3px;font-weight:800;
-    text-transform:uppercase;margin-bottom:28px}
-  .sub{color:#7fa88c;font-size:clamp(13px,3.4vw,16px);margin-bottom:28px;font-weight:500;max-width:300px;line-height:1.5}
+    text-transform:uppercase;margin-bottom:26px}
 
   .btn{appearance:none;border:0;border-radius:999px;padding:17px 52px;font-size:clamp(16px,4.4vw,20px);
     font-weight:900;letter-spacing:.6px;cursor:pointer;color:#04140a;
@@ -32,58 +29,74 @@
     transition:transform .12s ease;margin-top:4px}
   .btn:active{transform:scale(.95)}
 
-  .howto{margin-top:30px;max-width:330px;text-align:left}
+  .howto{margin-top:26px;max-width:340px;text-align:left}
   .howto div{display:flex;gap:11px;align-items:flex-start;color:#9fc4ac;
-    font-size:clamp(12px,3.2vw,13.5px);line-height:1.55;margin-bottom:10px}
-  .howto b{color:#9dffb8;flex:0 0 auto;min-width:64px;font-size:11px;letter-spacing:1px;
+    font-size:clamp(12px,3.2vw,13.5px);line-height:1.55;margin-bottom:9px}
+  .howto b{color:#9dffb8;flex:0 0 auto;min-width:70px;font-size:11px;letter-spacing:1px;
     padding-top:2px;text-transform:uppercase}
 
-  /* HUD */
-  #hud{position:fixed;top:0;left:0;right:0;padding:10px 12px;display:flex;justify-content:space-between;
+  /* ── HUD ── */
+  #hud{position:fixed;top:0;left:0;right:0;padding:9px 11px;display:flex;justify-content:space-between;
     align-items:flex-start;gap:8px;pointer-events:none;z-index:10;opacity:0;transition:opacity .3s;
     font-variant-numeric:tabular-nums}
   #hud.on{opacity:1}
-  .pill{background:rgba(6,22,14,.72);border:1px solid rgba(157,255,184,.2);border-radius:13px;
-    padding:7px 12px;backdrop-filter:blur(10px)}
+  .pill{background:rgba(6,22,14,.7);border:1px solid rgba(157,255,184,.18);border-radius:13px;
+    padding:6px 11px;backdrop-filter:blur(10px)}
   .lbl{font-size:9px;letter-spacing:1.7px;color:#5f8a70;font-weight:800;text-transform:uppercase}
-  .val{font-size:clamp(18px,5.4vw,26px);font-weight:900;line-height:1.1;color:#eafff0}
+  .val{font-size:clamp(18px,5.4vw,26px);font-weight:900;line-height:1.1;color:#eafff0;
+    transition:transform .12s cubic-bezier(.3,1.6,.5,1)}
   .val.big{color:#9dffb8}
+  .val.pop{transform:scale(1.3)}
   #wkts{display:flex;gap:5px;margin-top:5px;justify-content:flex-end}
   .dot{width:10px;height:10px;border-radius:50%;background:#9dffb8;
     transition:background .3s,transform .3s;box-shadow:0 0 10px rgba(157,255,184,.5)}
   .dot.out{background:#2e1a24;box-shadow:inset 0 0 0 1.5px #7a404f;transform:scale(.85)}
 
+  /* ── score popup ── */
   .fly{position:fixed;pointer-events:none;font-weight:900;z-index:15;
-    font-size:clamp(38px,12vw,78px);letter-spacing:-3px;
-    animation:flyup 1.1s cubic-bezier(.2,.7,.3,1) forwards;
-    text-shadow:0 8px 28px rgba(0,0,0,.7)}
+    font-size:clamp(42px,14vw,92px);letter-spacing:-4px;
+    animation:flyup 1.15s cubic-bezier(.15,.75,.25,1) forwards;
+    text-shadow:0 10px 34px rgba(0,0,0,.75),0 0 30px currentColor;
+    will-change:transform,opacity}
   @keyframes flyup{
-    0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-10deg)}
-    20%{opacity:1;transform:translate(-50%,-50%) scale(1.2) rotate(3deg)}
-    58%{opacity:1;transform:translate(-50%,-68%) scale(1) rotate(0)}
-    100%{opacity:0;transform:translate(-50%,-125%) scale(.9)}
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-16deg)}
+    16%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(5deg)}
+    32%{transform:translate(-50%,-52%) scale(1) rotate(-2deg)}
+    70%{opacity:1;transform:translate(-50%,-76%) scale(1) rotate(0)}
+    100%{opacity:0;transform:translate(-50%,-135%) scale(.85)}
   }
-  .r6{color:#ffd93d}.r4{color:#5ce1ff}.rO{color:#ff6b81}.rS{color:#d4ffe2}
+  .r6{color:#ffd93d}.r4{color:#5ce1ff}.rO{color:#ff5c75}.rS{color:#d4ffe2}
 
-  #timing{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));
-    width:min(78vw,340px);height:14px;border-radius:99px;background:rgba(255,255,255,.14);
-    overflow:hidden;opacity:0;transition:opacity .2s;z-index:12;
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  /* ── timing bar ── */
+  #timing{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+    width:min(80vw,350px);height:13px;border-radius:99px;background:rgba(255,255,255,.12);
+    overflow:hidden;opacity:0;transition:opacity .18s;z-index:12;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 4px 18px rgba(0,0,0,.4)}
   #timing.on{opacity:1}
   #timingFill{height:100%;width:0%;border-radius:99px;
-    background:linear-gradient(90deg,#1b6b3a,#9dffb8 50%,#ffe066)}
+    background:linear-gradient(90deg,#166b38,#9dffb8 55%,#ffe066);
+    box-shadow:0 0 16px rgba(157,255,184,.6)}
+  /* perfect window marker */
+  #timingPt{position:absolute;top:-4px;height:21px;width:13px;border-radius:4px;
+    background:rgba(255,217,61,.85);box-shadow:0 0 14px #ffd93d;
+    left:calc(87% - 6px);display:none;border:1px solid rgba(255,255,255,.6)}
+  #timing.on #timingPt{display:block}
 
-  #hint{position:fixed;bottom:calc(40px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
-    font-size:11px;letter-spacing:2px;color:#4e7a5f;font-weight:800;text-transform:uppercase;
+  #hint{position:fixed;bottom:calc(38px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    font-size:11px;letter-spacing:2px;color:#7fa88c;font-weight:800;text-transform:uppercase;
     opacity:0;transition:opacity .3s;z-index:12;white-space:nowrap}
   #hint.on{opacity:1}
 
-  #endStats{display:flex;gap:20px;margin:6px 0 22px;flex-wrap:wrap;justify-content:center}
-  #endStats div{min-width:64px}
+  /* ── end screen ── */
+  #endStats{display:flex;gap:18px;margin:4px 0 20px;flex-wrap:wrap;justify-content:center}
+  #endStats div{min-width:62px}
   #endStats .val{font-size:clamp(22px,6.4vw,34px)}
-  .newbest{color:#ffd93d;font-weight:900;font-size:12px;letter-spacing:2.5px;margin-bottom:12px;
+  .newbest{color:#ffd93d;font-weight:900;font-size:12px;letter-spacing:2.5px;margin-bottom:10px;
     animation:pulse 1.1s ease-in-out infinite}
-  @keyframes pulse{50%{opacity:.4}}
+  @keyframes pulse{50%{opacity:.35}}
+  #endTitle{font-size:clamp(24px,7vw,38px);font-weight:900;letter-spacing:-1px;
+    background:linear-gradient(135deg,#9dffb8,#25d366 45%,#0aa84f);-webkit-background-clip:text;
+    background-clip:text;color:transparent;margin:2px 0 10px}
 </style>
 </head>
 <body>
@@ -104,7 +117,7 @@
   </div>
 </div>
 
-<div id="timing"><div id="timingFill"></div></div>
+<div id="timing"><div id="timingFill"></div><div id="timingPt"></div></div>
 <div id="hint">Tap to swing</div>
 
 <div class="overlay" id="startScreen">
@@ -113,13 +126,14 @@
   <button class="btn" id="startBtn">PLAY</button>
   <div class="howto">
     <div><b>Tap</b><span>Tap anywhere, click, or press SPACE to swing</span></div>
-    <div><b>Timing</b><span>Perfect timing in the gold zone = SIX</span></div>
-    <div><b>Watch</b><span>Balls swing through the air — track it home</span></div>
+    <div><b>Timing</b><span>Hit the gold ring around the ball for a SIX</span></div>
+    <div><b>Read</b><span>Watch the seam — bouncers and swing change the flight</span></div>
     <div><b>Survive</b><span>3 wickets and the innings is over</span></div>
   </div>
 </div>
 
 <div class="overlay hidden" id="endScreen">
+  <img src="cricfun-logo.svg" alt="CricFun" class="logo">
   <h1 id="endTitle">Innings Over</h1>
   <div class="newbest" id="newBest" style="display:none">★ NEW BEST ★</div>
   <div id="endStats">
@@ -134,265 +148,471 @@
 (() => {
 'use strict';
 
+/* ══════════════════════════════════════════════════════
+   GEOM
+   ══════════════════════════════════════════════════════ */
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
-
-let W = 0, H = 0, DPR = 1;
-let G = {};
+let W = 0, H = 0, DPR = 1, G = {};
 
 function computeGeom(){
   const s = Math.min(W, H);
-  const horizonY = H * 0.29;
-  const batY     = H * 0.78;
-  const cx = W * 0.5;
+  const horizonY = H * 0.255;
+  const batY     = H * 0.83;
+  const cx = W * 0.46;   // off-centre: reads as looking down the ground
   G = {
     s, cx, horizonY, batY,
-    pitchTopW: W * 0.085,
-    pitchBotW: W * 0.60,
+    // perspective strip — steep taper reads as a long way away
+    pitchBotW: W * 0.24,
+    pitchTopW: W * 0.034,
     bowlY: horizonY + (batY - horizonY) * 0.05,
-    batX: cx - s * 0.075,
-    scaleNear: 2.35
+    batX: cx - s * 0.052,
+    ropeY: horizonY + (H - horizonY) * 0.40,
+    ropeRX: W * 0.68,
+    ropeRY: s * 0.115
   };
+  buildVignette();
 }
+
+let vignette = null;
+function buildVignette(){
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(W/2)); c.height = Math.max(2, Math.round(H/2));
+  const v = c.getContext('2d');
+  const g = v.createRadialGradient(c.width/2, c.height*0.46, s0(c), c.width/2, c.height*0.5, Math.max(c.width,c.height)*0.78);
+  g.addColorStop(0,'rgba(0,0,0,0)');
+  g.addColorStop(.62,'rgba(0,0,0,0)');
+  g.addColorStop(1,'rgba(0,0,0,.55)');
+  v.fillStyle = g; v.fillRect(0,0,c.width,c.height);
+  vignette = c;
+}
+const s0 = c => Math.min(c.width,c.height)*0.30;
 
 function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
-  cv.style.width = W + 'px';
-  cv.style.height = H + 'px';
-  cv.width  = Math.round(W * DPR);
-  cv.height = Math.round(H * DPR);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
   computeGeom();
 }
 window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+window.addEventListener('orientationchange', ()=>setTimeout(resize,120));
 
+/* ══════════════════════════════════════════════════════
+   STATE
+   ══════════════════════════════════════════════════════ */
 const MAX_WICKETS = 3;
+const CONTACT_T = 0.87, PERFECT_W = 0.085, OUTER_W = 0.30;
 
 const S = {
   running:false, over:false,
   score:0, wickets:0, balls:0,
-  ball:null, swingT:-1, swingDur:330,
-  resultLock:false, shake:0,
-  particles:[], lastT:0, swinging:false
+  ball:null,
+  swingT:-1, swingDur:300,
+  resultLock:false,
+  particles:[], rings:[], trails:[], casts:[],
+  shake:0, shakeDirX:0, shakeDirY:0,
+  freeze:0,            // hit-stop timer (ms)
+  camera:{zoom:1, x:0, y:0, punchX:0, punchY:0, targetZoom:1},
+  flash:0,
+  lastT:0, acc:0,
+  batsmanPose:0,       // 0 idle → 1 follow-through
+  keeperReach:0,
+  crowdJump:0,
+  boundaryRipple:0,
+  sensitivity:1
 };
 
 const rnd = (a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
+const easeOut = t => 1-Math.pow(1-t,3);
 
-/* ── audio ───────────────────────────────────────────── */
-let AC = null;
+/* ══════════════════════════════════════════════════════
+   AUDIO — layered, punchy
+   ══════════════════════════════════════════════════════ */
+let AC=null, master=null;
 function actx(){
-  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
-  if(AC && AC.state === 'suspended') AC.resume();
+  if(!AC){
+    try{
+      AC = new (window.AudioContext||window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = 0.85; master.connect(AC.destination);
+    }catch(e){}
+  }
+  if(AC && AC.state==='suspended') AC.resume();
   return AC;
 }
-function tone(freq, dur, type='sine', vol=.16, slideTo=null){
-  const a = actx(); if(!a) return;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, a.currentTime);
-  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + dur);
-  g.gain.setValueAtTime(vol, a.currentTime);
-  g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur);
-  o.connect(g); g.connect(a.destination);
-  o.start(); o.stop(a.currentTime + dur);
+function tone(freq,dur,type='sine',vol=.16,slideTo=null,delay=0){
+  const a=actx(); if(!a) return;
+  const t0 = a.currentTime + delay;
+  const o=a.createOscillator(), g=a.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t0+dur);
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(vol,t0+0.006);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0+dur+0.02);
 }
-/* bat crack + whoosh + chord helper for big shots */
-function noiseBurst(dur, vol, filtFreq){
-  const a = actx(); if(!a) return;
-  const n = Math.floor(a.sampleRate * dur);
-  const buf = a.createBuffer(1, n, a.sampleRate);
-  const data = buf.getChannelData(0);
+function noise(dur,vol,filtFreq,q=1.1,type='bandpass',delay=0,attack=0.004){
+  const a=actx(); if(!a) return;
+  const t0=a.currentTime+delay;
+  const n=Math.max(1,Math.floor(a.sampleRate*dur));
+  const buf=a.createBuffer(1,n,a.sampleRate);
+  const d=buf.getChannelData(0);
   for(let i=0;i<n;i++){
-    const env = Math.pow(1 - i/n, 2.6);
-    data[i] = (Math.random()*2-1) * env;
+    const env=Math.pow(1-i/n,1.6);
+    d[i]=(Math.random()*2-1)*env;
   }
-  const src = a.createBufferSource(); src.buffer = buf;
-  const flt = a.createBiquadFilter();
-  flt.type = 'bandpass'; flt.frequency.value = filtFreq || 1800; flt.Q.value = 1.1;
-  const g = a.createGain(); g.gain.value = vol;
-  src.connect(flt); flt.connect(g); g.connect(a.destination);
-  src.start(); src.stop(a.currentTime + dur);
+  const src=a.createBufferSource(); src.buffer=buf;
+  const flt=a.createBiquadFilter(); flt.type=type; flt.frequency.value=filtFreq; flt.Q.value=q;
+  const g=a.createGain();
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(vol,t0+attack);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  src.connect(flt); flt.connect(g); g.connect(master);
+  src.start(t0); src.stop(t0+dur+0.02);
 }
-function chord(freqs, dur, vol=0.1, type='sine', stagger=0){
-  freqs.forEach((f,i)=>setTimeout(()=>tone(f, dur, type, vol), i*stagger));
-}
-function crowdRoar(dur=1.1, vol=0.09){
-  const a = actx(); if(!a) return;
-  const n = Math.floor(a.sampleRate * dur);
-  const buf = a.createBuffer(1, n, a.sampleRate);
-  const data = buf.getChannelData(0);
+function crowd(dur=1.2, vol=0.09, bright=700){
+  const a=actx(); if(!a) return;
+  const t0=a.currentTime;
+  const n=Math.floor(a.sampleRate*dur);
+  const buf=a.createBuffer(1,n,a.sampleRate);
+  const d=buf.getChannelData(0);
+  let lp=0;
   for(let i=0;i<n;i++){
-    const t = i/n;
-    const env = Math.sin(t*Math.PI) * (1 - t*0.25);
-    data[i] = (Math.random()*2-1) * env * 0.7;
+    const t=i/n;
+    const env=Math.sin(Math.pow(t,.6)*Math.PI)*(1-t*0.3);
+    const white=Math.random()*2-1;
+    lp = lp*0.86 + white*0.14;         // rumble
+    d[i]=(white*0.45+lp*0.55)*env;
   }
-  const src = a.createBufferSource(); src.buffer = buf;
-  const flt = a.createBiquadFilter();
-  flt.type = 'bandpass'; flt.frequency.value = 700; flt.Q.value = 0.6;
-  const g = a.createGain();
-  g.gain.setValueAtTime(0, a.currentTime);
-  g.gain.linearRampToValueAtTime(vol, a.currentTime + dur*0.22);
-  g.gain.linearRampToValueAtTime(0, a.currentTime + dur);
-  src.connect(flt); flt.connect(g); g.connect(a.destination);
-  src.start(); src.stop(a.currentTime + dur);
+  const src=a.createBufferSource(); src.buffer=buf;
+  const flt=a.createBiquadFilter(); flt.type='bandpass'; flt.frequency.value=bright; flt.Q.value=0.45;
+  const g=a.createGain(); g.gain.value=vol;
+  src.connect(flt); flt.connect(g); g.connect(master);
+  src.start(t0); src.stop(t0+dur);
 }
 
 const sfx = {
-  bat(p){                      // solid willow crack
-    noiseBurst(0.07, 0.16, 1500 + p*1400);
-    tone(180 + p*260, .09, 'square', .1, 90 + p*180);
+  // solid willow crack: transient + body + tail
+  bat(p){
+    noise(0.028, 0.30, 2600+p*1800, 1.6, 'bandpass', 0, 0.002);   // sharp crack
+    noise(0.10,  0.16, 900+p*700,  0.9, 'lowpass',  0.004);        // body
+    tone(150+p*300, 0.10, 'square', 0.14, 62+p*120);               // thump
+    tone(420+p*420, 0.05, 'triangle', 0.07, 300+p*300);            // ring
+    noise(0.22, 0.05, 1400, 0.7, 'bandpass', 0.055);               // tail
   },
-  six(){                       // triumphant fanfare + crowd
-    chord([523,659,784,1047], .5, .1, 'triangle', 70);
-    setTimeout(()=>chord([1047,1319],.45,.06,'sine',0), 300);
-    crowdRoar(1.4, .11);
-    noiseBurst(.1,.15,2600);
+  six(){
+    noise(0.03,0.34,3000,1.8,'bandpass',0,0.002);
+    tone(80,0.30,'sine',0.26,34);
+    noise(0.10,0.18,900,0.9,'lowpass',0.004);
+    tone(523,0.42,'triangle',0.11,null,0.05);
+    tone(659,0.42,'triangle',0.10,null,0.13);
+    tone(784,0.44,'triangle',0.10,null,0.21);
+    tone(1047,0.50,'triangle',0.10,null,0.29);
+    tone(1319,0.42,'sine',0.06,null,0.42);
+    crowd(1.6,0.14,850);
   },
-  four(){                      // bright two-note + crowd
-    chord([587,880], .32, .1, 'triangle', 85);
-    crowdRoar(.85, .07);
-    noiseBurst(.07,.11,1900);
+  four(){
+    noise(0.028,0.28,2600,1.6,'bandpass',0,0.002);
+    tone(120,0.14,'square',0.14,60);
+    tone(587,0.30,'triangle',0.10,null,0.03);
+    tone(880,0.32,'triangle',0.09,null,0.11);
+    crowd(1.0,0.10,760);
   },
-  single(){                    // soft tick + small bat
-    noiseBurst(.05,.09,1200);
-    tone(420,.1,'triangle',.06,300);
+  three(){
+    noise(0.026,0.24,2400,1.5,'bandpass',0,0.002);
+    tone(140,0.10,'square',0.12,70);
+    tone(440,0.18,'triangle',0.06,null,0.03);
   },
-  dot(){                       // dull thud, no run
-    tone(210,.11,'sine',.08,150);
-    noiseBurst(.04,.05,600);
+  single(){
+    noise(0.03,0.15,1500,1.2,'bandpass',0,0.002);
+    tone(300,0.10,'triangle',0.06,200);
   },
-  swing(){}                    // (bat whoosh handled by UI)
-  ,
-  out(){                       // stumps shattered — dramatic
-    noiseBurst(.16,.22,900);
-    tone(120,.55,'sawtooth',.19,38);
-    setTimeout(()=>tone(72,.7,'square',.14,30),100);
-    setTimeout(()=>noiseBurst(.2,.12,400),160);
-    setTimeout(()=>crowdRoar(.9,.06),240);
+  dot(){
+    noise(0.05,0.09,700,1.0,'lowpass',0,0.003);
+    tone(190,0.10,'sine',0.09,130);
   },
-  over(){                      // innings-over motif, descending
-    chord([440,349,294,220], .38, .1, 'triangle', 190);
-    setTimeout(()=>tone(165,.8,'sine',.09,110),760);
+  out(){
+    // stumps splinter
+    noise(0.05,0.32,1800,1.2,'bandpass',0,0.002);
+    tone(110,0.55,'sawtooth',0.20,32);
+    noise(0.18,0.16,520,0.8,'lowpass',0.03);
+    noise(0.30,0.09,240,0.7,'lowpass',0.12);
+    setTimeout(()=>{ tone(72,0.75,'square',0.14,28); crowd(1.1,0.07,500); }, 130);
   },
-  start(){                     // game start chirp
-    chord([659,880,1175], .26, .08, 'triangle', 80);
+  catchOut(){
+    noise(0.04,0.26,2200,1.4,'bandpass',0,0.002);
+    tone(140,0.20,'square',0.14,60);
+    setTimeout(()=>crowd(1.0,0.10,560),140);
+  },
+  swing(){
+    noise(0.14,0.055,1100,0.7,'bandpass',0,0.02);   // bat whoosh
+  },
+  over(){
+    tone(440,.34,'triangle',.10,null,0);
+    tone(349,.34,'triangle',.10,null,.17);
+    tone(294,.34,'triangle',.10,null,.34);
+    tone(220,.70,'sine',.11,110,.52);
+  },
+  start(){
+    tone(659,.20,'triangle',.09,null,0);
+    tone(880,.20,'triangle',.09,null,.09);
+    tone(1175,.26,'triangle',.08,null,.18);
+    crowd(.7,.05,800);
   }
 };
 
-/* ── HUD helpers ─────────────────────────────────────── */
-const $ = id => document.getElementById(id);
-const hud = $('hud'), hint = $('hint'), tin = $('timing'), tinFill = $('timingFill');
-function showTiming(on){ tin.classList.toggle('on', on); }
-
-const ui = {
-  score(v){ $('score').textContent = v; },
-  balls(v){ $('balls').textContent = Math.floor(v/6) + '.' + (v%6); },
-  wickets(v){
-    const box = $('wkts'); box.innerHTML = '';
-    for(let i=0;i<MAX_WICKETS;i++){
-      const d = document.createElement('div');
-      d.className = 'dot' + (i < v ? ' out' : '');
-      box.appendChild(d);
-    }
-  },
-  reset(){ this.score(0); this.balls(0); this.wickets(0); }
-};
-
-function fly(text,x,y,cls){
-  const el = document.createElement('div');
-  el.className = 'fly ' + cls; el.textContent = text;
-  el.style.left = x + 'px'; el.style.top = y + 'px';
-  document.body.appendChild(el);
-  setTimeout(()=>el.remove(), 1150);
+/* ══════════════════════════════════════════════════════
+   IMPACT SYSTEM
+   ══════════════════════════════════════════════════════ */
+function addRing(x,y,{r0=6,r1=90,life=.45,color='#fff',w=4,alpha=1}={}){
+  S.rings.push({x,y,r0,r1,life,maxLife:life,color,w,alpha});
 }
+function addShake(x,y,mag){
+  const len = Math.hypot(x,y) || 1;
+  S.shakeDirX = x/len; S.shakeDirY = y/len;
+  S.shake = Math.max(S.shake, mag);
+}
+function addFlash(v){ S.flash = Math.max(S.flash, v); }
+function hitStop(ms){ S.freeze = Math.max(S.freeze, ms); }
 
-function burst(x,y,n,color){
+function puff(x,y,n,color,opts={}){
+  const spd = opts.speed || 420;
   for(let i=0;i<n;i++){
-    const a = rnd(0, Math.PI*2), sp = rnd(90, 500);
-    S.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-140,
-      life:1, decay:rnd(.85,1.7), size:rnd(2,5.5), color, spin:rnd(-8,8), rot:rnd(0,6.28), shape:'dot'});
+    const a = opts.dir !== undefined ? opts.dir + rnd(-opts.spread||-.6, opts.spread||.6) : rnd(0,Math.PI*2);
+    const sp = rnd(spd*0.3, spd);
+    S.particles.push({
+      x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - (opts.lift||140),
+      life:1, decay:rnd(.9,1.8), size:rnd(opts.min||2,opts.max||5.5),
+      color, spin:rnd(-12,12), rot:rnd(0,6.28),
+      shape:opts.shape||'dot', drag:opts.drag===undefined?.988:opts.drag
+    });
   }
 }
-
-const CONFETTI_COLOURS = ['#ffd93d','#ff9f1c','#ff6b81','#5ce1ff','#a78bfa','#9dffb8','#f472b6'];
+const CONFETTI = ['#ffd93d','#ff9f1c','#ff6b81','#5ce1ff','#a78bfa','#9dffb8','#f472b6','#ffffff'];
 function confetti(x,y,n){
   for(let i=0;i<n;i++){
-    const a = rnd(-Math.PI, 0), sp = rnd(200, 720);
+    const a = rnd(-Math.PI,0), sp = rnd(260,820);
     S.particles.push({
-      x, y,
-      vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - rnd(150,400),
-      life: 1, decay: rnd(.45,.85), size: rnd(3.5,8),
-      color: CONFETTI_COLOURS[(Math.random()*CONFETTI_COLOURS.length)|0],
-      spin: rnd(-14,14), rot: rnd(0,6.28), shape:'rect'
+      x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-rnd(180,460),
+      life:1, decay:rnd(.42,.78), size:rnd(3.5,8.5),
+      color:CONFETTI[(Math.random()*CONFETTI.length)|0],
+      spin:rnd(-16,16), rot:rnd(0,6.28), shape:'rect', drag:.995
     });
   }
 }
 
-/* ── delivery ────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════
+   DELIVERY
+   ══════════════════════════════════════════════════════ */
 function newBall(){
-  const d = Math.min(S.balls / 18, 1);         // difficulty ramp
+  const d = Math.min(S.balls/18, 1);
+  const r = Math.random();
+  let type = 'normal';
+  if(r < lerp(.10,.30,d)) type = 'bouncer';
+  else if(r < lerp(.20,.50,d)) type = 'inswing';
+  else if(r < lerp(.28,.62,d)) type = 'outswing';
+
   S.ball = {
-    t: 0,
-    dur: lerp(1800, 1080, d) * rnd(.93,1.08),
-    swing: rnd(-1,1) * lerp(0.09, 0.32, d),
-    type: Math.random() < lerp(.10,.38,d) ? 'bouncer' : 'normal',
+    t:0,
+    dur: lerp(1900,1150,d)*rnd(.94,1.07),
+    swingAmt: rnd(0.5,1) * lerp(0.08,0.26,d) * (type==='inswing'?-1:type==='outswing'?1:rnd(-1,1)),
+    type,
     hit:false, resolved:false, out:false, runs:0,
-    flashDone:false, nextQueued:false
+    flashDone:false, nextQueued:false,
+    flight:null,       // projectile after contact
+    caught:false
   };
-  S.swingT = -1; S.swinging = false; S.resultLock = false;
+  S.swingT = -1;
+  S.resultLock = false;
+  S.batsmanPose = 0;
+  S.keeperReach = 0;
   showTiming(true);
-  tinFill.style.width = '0%';
+  tinFill.style.width='0%';
+  // bowler animation trigger
+  S.bowlerT = 0;
 }
 
-const CONTACT_T = 0.87, PERFECT_W = 0.115, OUTER_W = 0.30;
+function ballPos(b){
+  const t = clamp(b.t,0,1);
+  const pw = lerp(G.pitchTopW, G.pitchBotW, t);
+  let x = G.cx + Math.sin(t*Math.PI) * b.swingAmt * pw * 1.15;
+  let y = lerp(G.bowlY, G.batY + G.s*0.055, Math.pow(t,1.10));
 
+  if(b.type==='bouncer'){
+    y -= Math.sin(clamp(t,0,1)*Math.PI) * G.s*0.115 * (1-t*0.30);
+  }
+  // bounce off the pitch
+  const bounceAt = b.type==='bouncer' ? 0.58 : 0.68;
+  if(t > bounceAt){
+    const bt = (t-bounceAt)/(1-bounceAt);
+    y -= Math.sin(clamp(bt,0,1)*Math.PI*0.55) * G.s * (b.type==='bouncer'?0.055:0.030);
+  }
+  const r = lerp(G.s*0.0055, G.s*0.019, Math.pow(t,1.35)) * 2.35;
+  return {x,y,r,t};
+}
+
+/* ══════════════════════════════════════════════════════
+   SWING + RESOLUTION
+   ══════════════════════════════════════════════════════ */
 function swing(){
   if(!S.running || S.over || S.resultLock) return;
   const b = S.ball;
-  if(!b || b.resolved || S.swinging) return;
+  if(!b || b.resolved || S.swingT >= 0) return;
 
-  S.swinging = true; S.swingT = 0;
+  S.swingT = 0;
+  sfx.swing();
 
   const dt = Math.abs(b.t - CONTACT_T);
 
-  if(dt > OUTER_W){                 // total whiff → bowled
+  if(dt > OUTER_W){
     b.hit = true; b.resolved = true; b.out = true;
+    b.outType = 'bowled';
     showTiming(false);
     return;
   }
 
   b.hit = true; b.resolved = true; b.out = false;
 
-  const acc  = 1 - clamp(dt / OUTER_W, 0, 1);
-  const perf = 1 - clamp(dt / PERFECT_W, 0, 1);
+  const acc  = 1 - clamp(dt/OUTER_W,0,1);
+  const perf = 1 - clamp(dt/PERFECT_W,0,1);
 
   let runs;
-  if(perf > 0.86)     runs = 6;
-  else if(perf > 0.58) runs = 4;
-  else if(acc > 0.72)  runs = 3;
-  else if(acc > 0.42)  runs = 2;
-  else if(acc > 0.18)  runs = 1;
+  if(perf > 0.80)      runs = 6;
+  else if(perf > 0.50) runs = 4;
+  else if(acc > 0.70)  runs = 3;
+  else if(acc > 0.40)  runs = 2;
+  else if(acc > 0.15)  runs = 1;
   else                 runs = 0;
 
   b.runs = runs; b.power = perf;
   S.score += runs; S.balls++;
   ui.score(S.score); ui.balls(S.balls);
 
-  const px = G.cx, py = H * 0.60;
-  if(runs === 6){ sfx.six();  fly('6',   px,py,'r6'); S.shake = 18; burst(px,py,40,'#ffd93d'); burst(px,py,20,'#ff9f1c'); confetti(px,py,18); }
-  else if(runs === 4){ sfx.four(); fly('4', px,py,'r4'); S.shake = 12; burst(px,py,26,'#5ce1ff'); burst(px,py,12,'#a78bfa'); }
-  else if(runs === 0){ sfx.dot(); fly('•', px,py,'rS'); }
-  else { if(runs>=2) sfx.bat(perf); else sfx.single(); fly(String(runs), px,py,'rS'); S.shake = 5; burst(px,py,10,'#d4ffe2'); }
+  const bp = ballPos(b);
+  const px = bp.x, py = bp.y;
 
+  // ── launch the ball into the field ──
+  launchFlight(b, runs, perf, px, py);
+
+  // ── impact juice ──
+  const power = Math.max(perf, 0.15);
+
+  // hit-stop scales with power
+  hitStop(runs===6 ? 130 : runs===4 ? 105 : runs>=2 ? 70 : 45);
+
+  // shockwave rings
+  if(runs===6){
+    addRing(px,py,{r0:8,r1:G.s*0.55,life:.55,color:'#ffd93d',w:7});
+    addRing(px,py,{r0:4,r1:G.s*0.34,life:.38,color:'#fff6d0',w:4});
+    addRing(px,py,{r0:2,r1:G.s*0.20,life:.24,color:'#ffffff',w:3});
+  } else if(runs===4){
+    addRing(px,py,{r0:6,r1:G.s*0.40,life:.46,color:'#5ce1ff',w:5});
+    addRing(px,py,{r0:3,r1:G.s*0.22,life:.30,color:'#ffffff',w:3});
+  } else if(runs>0){
+    addRing(px,py,{r0:4,r1:G.s*0.22,life:.34,color:'#d4ffe2',w:3});
+  }
+
+  // splinters + leather scuff
+  const dir = Math.atan2(-1, (Math.random()<.5?-1:1));
+  puff(px,py,runs>=4?26:14,'#f0dfae',{dir:-Math.PI/2, spread:.75, speed:runs>=4?620:400, shape:'rect', min:2, max:5});
+  puff(px,py,runs>=4?14:8,'#c0392b',{speed:340, min:1.6, max:4});
+  if(runs>=4){
+    puff(px,py,18,'#ffffff',{speed:520, min:1, max:3});
+    confetti(px,py, runs===6?26:14);
+  }
+
+  // camera + shake
+  addShake(rnd(-1,1), rnd(-1,1), runs===6?26:runs===4?19:runs>=2?11:6);
+  S.camera.targetZoom = runs===6 ? 0.90 : runs===4 ? 0.94 : 0.97;
+  addFlash(runs===6?0.55:runs===4?0.36:runs>=1?0.12:0.05);
+
+  // batsman follow-through
+  S.batsmanPose = runs>=4 ? 1 : runs>=1 ? .65 : .35;
+
+  // crowd + boundary
+  if(runs>=4){
+    S.crowdJump = 1;
+    S.boundaryRipple = 1;
+  }
+
+  // ── audio ladder ──
+  if(runs===6) sfx.six();
+  else if(runs===4) sfx.four();
+  else if(runs===3) sfx.three();
+  else if(runs>=1) sfx.single();
+  else sfx.dot();
+
+  // ── feedback text ──
+  if(runs===6)      fly('6', px, py, 'r6');
+  else if(runs===4) fly('4', px, py, 'r4');
+  else if(runs===0) fly('•', px, py, 'rS');
+  else              fly(String(runs), px, py, 'rS');
+
+  ui.popScore();
   showTiming(false);
 }
 
+// ball leaves the bat and arcs into the field
+function launchFlight(b, runs, perf, sx, sy){
+  // direction: big shots go up and out toward the rope
+  const side = Math.random() < .5 ? -1 : 1;
+  // tuned so a six arcs up and lands near the boundary in ~1.1s
+  const upPow = 0.62 + perf*0.55;
+  const outPow = runs>=4 ? 0.95 : runs>=1 ? 0.62 : 0.34;
+  b.flight = {
+    x: sx, y: sy,
+    vx: side * W * outPow * rnd(0.85,1.25),
+    vy: -H * upPow * rnd(0.95,1.35),
+    g: H * 2.05,
+    t: 0,
+    startX: sx, startY: sy,
+    side,
+    spin: rnd(-1,1),
+    strength: runs
+  };
+  // caught chance for weak aerial shots
+  if(runs <= 1 && perf < 0.25 && Math.random() < 0.30){
+    b.caught = true;
+  }
+}
+
+function updateFlight(b, dt){
+  const f = b.flight; if(!f) return;
+  f.t += dt;
+  f.x += f.vx*dt;
+  f.y += f.vy*dt;
+  f.vy += f.g*dt;
+  f.vx *= 0.998;
+
+  // ground plane for this depth (approximate: everything lands on the outfield)
+  const groundY = G.ropeY + G.ropeRY*0.15;
+  if(f.y >= groundY && f.vy > 0){
+    if(!f.bounced){
+      // first bounce — kick up dust, lose energy
+      f.bounced = true;
+      f.y = groundY;
+      f.vy *= -0.34;
+      f.vx *= 0.74;
+      puff(f.x, groundY, 9, 'rgba(230,245,225,.85)', {speed:200, min:1.5, max:3.5});
+    } else {
+      // settled
+      f.done = true;
+    }
+  }
+  if(f.x < -W*0.4 || f.x > W*1.4) f.done = true;
+}
+
+/* ══════════════════════════════════════════════════════
+   MISS / WICKET
+   ══════════════════════════════════════════════════════ */
 function resolveMiss(){
   const b = S.ball; if(!b || b.resolved) return;
   b.resolved = true; b.hit = true; b.out = true;
+  b.outType = 'bowled';
   S.balls++; ui.balls(S.balls);
   showTiming(false);
   wicket();
@@ -400,350 +620,69 @@ function resolveMiss(){
 
 function wicket(){
   S.wickets++; ui.wickets(S.wickets);
-  sfx.out(); S.shake = 20;
-  fly('OUT', G.cx, H*0.60, 'rO');
-  burst(G.cx, H*0.72, 26, '#ff6b81');
+  S.shake = 34;
+  addFlash(0.5);
+  hitStop(160);
+
+  const px = G.cx, py = G.batY - G.s*0.02;
+
+  // stumps explode into flying sticks
+  for(let i=0;i<3;i++){
+    S.particles.push({
+      x: px + (i-1)*G.s*0.028, y: py,
+      vx: rnd(-260,260), vy: rnd(-620,-320),
+      life:1, decay:.52, size:rnd(3.5,5.5),
+      color:'#f4eeda', spin:rnd(-18,18), rot:rnd(0,6.28),
+      shape:'stick', drag:.994
+    });
+  }
+  puff(px, py, 30, '#f4eeda', {speed:520, shape:'rect', min:2, max:5});
+  puff(px, py, 12, '#b5aa85', {speed:360, min:1.5, max:3.5});
+  addRing(px,py,{r0:5,r1:G.s*0.32,life:.42,color:'#ff5c75',w:5});
+
+  sfx.out();
+  fly('OUT', G.cx, H*0.56, 'rO');
+  S.batsmanPose = .15;
+  S.keeperReach = 1;
+
   S.resultLock = true;
-  if(S.wickets >= MAX_WICKETS){ setTimeout(gameOver, 850); }
-  else { setTimeout(()=>{ if(S.running && !S.over){ S.ball = null; newBall(); } }, 1050); }
+  if(S.wickets >= MAX_WICKETS){ setTimeout(gameOver, 900); }
+  else { setTimeout(()=>{ if(S.running && !S.over){ S.ball = null; newBall(); } }, 1150); }
 }
 
-/* ── particles ───────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════
+   PARTICLES / RINGS
+   ══════════════════════════════════════════════════════ */
 function updateParticles(dt){
-  for(let i=S.particles.length-1;i>=0;i--){
-    const p = S.particles[i];
+  const arr = S.particles;
+  for(let i=arr.length-1;i>=0;i--){
+    const p = arr[i];
     p.x += p.vx*dt; p.y += p.vy*dt;
-    p.vy += 920*dt; p.vx *= .988;
+    p.vy += 1000*dt;
+    p.vx *= p.drag||.99;
     p.rot = (p.rot||0) + (p.spin||0)*dt;
     p.life -= p.decay*dt;
-    if(p.life <= 0) S.particles.splice(i,1);
+    if(p.life <= 0 || p.y > H+80) arr.splice(i,1);
   }
-}
-
-/* ── drawing ─────────────────────────────────────────── */
-function drawBackground(){
-  const sky = ctx.createLinearGradient(0,0,0,G.horizonY);
-  sky.addColorStop(0,'#1a0b3d');       // deep purple night
-  sky.addColorStop(.32,'#2d1266');
-  sky.addColorStop(.62,'#4a1d7a');
-  sky.addColorStop(.85,'#7a2f6b');
-  sky.addColorStop(1,'#c2447a');       // sunset band
-  ctx.fillStyle = sky;
-  ctx.fillRect(0,0,W,G.horizonY);
-
-  // stars
-  ctx.globalAlpha = .55;
-  for(let i=0;i<60;i++){
-    const sx = (i*137.5)%W, sy = (i*91.3)%(G.horizonY*0.72);
-    const sz = ((i*7)%3)+0.7;
-    ctx.fillStyle = i%5===0 ? '#ffe9a8' : '#ffffff';
-    ctx.beginPath(); ctx.arc(sx, sy, sz, 0, Math.PI*2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // big moon glow
-  const mx = W*0.78, my = G.horizonY*0.30, mr = G.s*0.055;
-  const mg = ctx.createRadialGradient(mx,my,0,mx,my,mr*4.5);
-  mg.addColorStop(0,'rgba(255,240,200,.32)');
-  mg.addColorStop(1,'rgba(255,240,200,0)');
-  ctx.fillStyle = mg;
-  ctx.beginPath(); ctx.arc(mx,my,mr*4.5,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#fff6d8';
-  ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.fill();
-
-  // floodlight towers with colour
-  for(const [gx, tintRGB] of [[W*0.10,'157,255,184'],[W*0.90,'92,225,255']]){
-    const g = ctx.createRadialGradient(gx, G.horizonY*0.20, 0, gx, G.horizonY*0.20, G.s*0.52);
-    g.addColorStop(0, `rgba(${tintRGB},.28)`);
-    g.addColorStop(1, `rgba(${tintRGB},0)`);
-    ctx.globalAlpha = .55;
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(gx, G.horizonY*0.20, G.s*0.52, 0, Math.PI*2); ctx.fill();
-    ctx.globalAlpha = 1;
-    // lamp head
-    ctx.fillStyle = '#f0fff6';
-    ctx.fillRect(gx-G.s*0.028, G.horizonY*0.13, G.s*0.056, G.s*0.016);
-    ctx.strokeStyle = 'rgba(200,255,220,.5)';
-    ctx.lineWidth = Math.max(1, G.s*0.003);
-    ctx.beginPath(); ctx.moveTo(gx, G.horizonY*0.146); ctx.lineTo(gx, G.horizonY*0.30); ctx.stroke();
-  }
-
-  // crowd band — colourful
-  const cTop = G.horizonY - G.s*0.058;
-  ctx.fillStyle = '#12082e';
-  ctx.fillRect(0, cTop, W, G.s*0.06);
-  const crowdCols = ['#ff6b81','#ffd93d','#5ce1ff','#9dffb8','#a78bfa','#f472b6','#ff9f1c','#4ade80'];
-  ctx.globalAlpha = .85;
-  for(let i=0;i<W;i+=6){
-    ctx.fillStyle = crowdCols[(i/6|0)%crowdCols.length];
-    ctx.globalAlpha = .35 + ((i*13)%40)/100;
-    ctx.fillRect(i, cTop + 6 + ((i*13)%7), 4, 3 + ((i*37)%5));
-  }
-  ctx.globalAlpha = 1;
-
-  // outfield — vivid green
-  const og = ctx.createLinearGradient(0,G.horizonY,0,H);
-  og.addColorStop(0,'#2fa05a');
-  og.addColorStop(.35,'#26904e');
-  og.addColorStop(.72,'#1c7a3f');
-  og.addColorStop(1,'#115030');
-  ctx.fillStyle = og;
-  ctx.fillRect(0,G.horizonY,W,H-G.horizonY);
-
-  // mow stripes — alternating light/dark
-  for(let i=0;i<26;i+=2){
-    const y1 = G.horizonY + (H-G.horizonY)*(i/26);
-    const y2 = G.horizonY + (H-G.horizonY)*((i+1)/26);
-    ctx.globalAlpha = .07;
-    ctx.fillStyle = '#eaffe8';
-    ctx.fillRect(0,y1,W,y2-y1);
-  }
-  ctx.globalAlpha = 1;
-
-  // boundary rope glow arc
-  const ropeY = G.horizonY + (H-G.horizonY)*0.30;
-  ctx.strokeStyle = 'rgba(255,255,255,.22)';
-  ctx.lineWidth = Math.max(2, G.s*0.005);
-  ctx.beginPath();
-  ctx.ellipse(G.cx, ropeY, W*0.46, G.s*0.045, 0, 0, Math.PI*2);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(157,255,184,.35)';
-  ctx.lineWidth = Math.max(1, G.s*0.0022);
-  ctx.beginPath();
-  ctx.ellipse(G.cx, ropeY, W*0.46, G.s*0.045, 0, 0, Math.PI*2);
-  ctx.stroke();
-
-  // pitch — sunlit strip
-  const topW = G.pitchTopW, botW = G.pitchBotW;
-  const pBot = G.batY + G.s*0.10;
-  const pg = ctx.createLinearGradient(0, G.horizonY, 0, pBot);
-  pg.addColorStop(0,'#c9a86a');
-  pg.addColorStop(.5,'#d8bb7c');
-  pg.addColorStop(1,'#e8cd92');
-  ctx.fillStyle = pg;
-  ctx.beginPath();
-  ctx.moveTo(G.cx - topW/2, G.horizonY);
-  ctx.lineTo(G.cx + topW/2, G.horizonY);
-  ctx.lineTo(G.cx + botW/2, pBot);
-  ctx.lineTo(G.cx - botW/2, pBot);
-  ctx.closePath(); ctx.fill();
-
-  // pitch grain
-  ctx.globalAlpha = .12;
-  for(let i=0;i<60;i++){
-    const t = (i*17 % 100)/100;
-    const w = lerp(topW, botW, t);
-    const y = lerp(G.horizonY, pBot, t);
-    ctx.fillStyle = i%3 ? '#7a6229' : '#fff2c0';
-    ctx.fillRect(G.cx + Math.sin(i*3.7)*w*0.42, y, w*0.055, 2);
-  }
-  ctx.globalAlpha = 1;
-
-  // creases — bright white
-  ctx.strokeStyle = 'rgba(255,255,255,.75)';
-  ctx.lineWidth = Math.max(1.8, G.s*0.004);
-  ctx.beginPath();
-  ctx.moveTo(G.cx-botW*0.47, G.batY+G.s*0.075);
-  ctx.lineTo(G.cx+botW*0.47, G.batY+G.s*0.075);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(G.cx-topW*0.47, G.horizonY+G.s*0.012);
-  ctx.lineTo(G.cx+topW*0.47, G.horizonY+G.s*0.012);
-  ctx.stroke();
-
-  drawStumps(G.cx, G.horizonY + G.s*0.010, G.s*0.020, 3, .55);
-  // near stumps are drawn later (behind batsman) in the frame loop
-}
-
-function drawStumps(x,y,h,n,alpha){
-  ctx.save(); ctx.globalAlpha = alpha;
-  const w = Math.max(1.6, h*0.085);
-  for(let i=0;i<n;i++){
-    const ox = (i - (n-1)/2) * (w*2.0);
-    const grd = ctx.createLinearGradient(x+ox-w/2, y-h, x+ox+w/2, y);
-    grd.addColorStop(0,'#f4eeda'); grd.addColorStop(.5,'#dbd1b0'); grd.addColorStop(1,'#b5aa85');
-    ctx.fillStyle = grd;
-    ctx.fillRect(x+ox-w/2, y-h, w, h);
-  }
-  ctx.fillStyle = '#eae1c4';
-  ctx.fillRect(x-w*2.2, y-h-w*0.5, w*4.4, Math.max(1.2,w*0.5));
-  ctx.restore();
-}
-
-function drawBatsman(){
-  const bx = G.batX, by = G.batY + G.s*0.075;
-  const sc = G.s * 0.00105;
-
-  let sw = 0;
-  if(S.swingT >= 0){
-    const p = clamp(S.swingT / S.swingDur, 0, 1);
-    sw = p < .5 ? (p*2)**2 * .5 : 1 - ((1-p)*2)**2 * .5;
-  }
-
-  ctx.save();
-  ctx.translate(bx, by);
-
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
-  ctx.beginPath(); ctx.ellipse(0, 4, 105*sc, 22*sc, 0, 0, Math.PI*2); ctx.fill();
-
-  const BH = 300 * sc;
-
-  // ── legs with pads (separated, coloured straps) ──
-  const padCol = '#f7f4ea', strapCol = '#1f8f5f';
-  for(const [ox1, ox2] of [[-15,-20],[15,24]]){
-    ctx.strokeStyle = padCol; ctx.lineWidth = 24*sc; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(ox1*sc, -BH*0.46); ctx.lineTo(ox2*sc, -BH*0.05); ctx.stroke();
-    // pad straps
-    ctx.strokeStyle = strapCol; ctx.lineWidth = 3*sc;
-    for(let i=0;i<3;i++){
-      const ty = -BH*(0.36 - i*0.10);
-      ctx.beginPath();
-      ctx.moveTo((ox1-11)*sc, ty); ctx.lineTo((ox1+11)*sc, ty); ctx.stroke();
-    }
-    // boot
-    ctx.strokeStyle = '#e8e4d4'; ctx.lineWidth = 22*sc;
-    ctx.beginPath(); ctx.moveTo(ox2*sc, -BH*0.05); ctx.lineTo((ox2+3)*sc, 0); ctx.stroke();
-  }
-
-  // ── torso: coloured cricket shirt ──
-  const jg = ctx.createLinearGradient(0,-BH*0.9,0,-BH*0.42);
-  jg.addColorStop(0,'#2fa05a');
-  jg.addColorStop(1,'#1c7a3f');
-  ctx.fillStyle = jg;
-  ctx.beginPath();
-  if(ctx.roundRect) ctx.roundRect(-32*sc, -BH*0.88, 66*sc, BH*0.46, 16*sc);
-  else ctx.rect(-32*sc, -BH*0.88, 66*sc, BH*0.46);
-  ctx.fill();
-  // shirt trim
-  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2*sc;
-  ctx.beginPath();
-  if(ctx.roundRect) ctx.roundRect(-32*sc, -BH*0.88, 66*sc, BH*0.46, 16*sc);
-  ctx.stroke();
-
-  // ── head + helmet ──
-  ctx.fillStyle = '#e9c9a3';                       // face
-  ctx.beginPath(); ctx.arc(9*sc, -BH*0.93, 20*sc, 0, Math.PI*2); ctx.fill();
-  // helmet shell
-  ctx.fillStyle = '#123a26';
-  ctx.beginPath(); ctx.arc(9*sc, -BH*0.97, 22*sc, Math.PI*0.98, Math.PI*2.02); ctx.fill();
-  // helmet brim
-  ctx.fillStyle = '#0d2b1c';
-  ctx.beginPath();
-  ctx.ellipse(24*sc, -BH*0.945, 13*sc, 4.5*sc, -0.15, 0, Math.PI*2);
-  ctx.fill();
-  // grille
-  ctx.strokeStyle = 'rgba(220,240,230,.75)'; ctx.lineWidth = 2*sc;
-  ctx.beginPath(); ctx.moveTo(21*sc,-BH*0.925); ctx.lineTo(33*sc,-BH*0.912); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(21*sc,-BH*0.900); ctx.lineTo(33*sc,-BH*0.898); ctx.stroke();
-
-  // ── bat (swings) ──
-  const ang = lerp(-0.42, 1.35, sw);
-  ctx.save();
-  ctx.translate(10*sc, -BH*0.60);
-  ctx.rotate(ang);
-  // handle
-  ctx.strokeStyle = '#2b1d10'; ctx.lineWidth = 7*sc; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0, 40*sc); ctx.stroke();
-  // grip rings
-  ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.4*sc;
-  for(let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(-4*sc,(6+i*8)*sc); ctx.lineTo(4*sc,(8+i*8)*sc); ctx.stroke(); }
-  // shoulder
-  ctx.fillStyle = '#c8b58a';
-  ctx.beginPath(); ctx.arc(0, 40*sc, 7*sc, 0, Math.PI*2); ctx.fill();
-  // blade
-  const bg = ctx.createLinearGradient(0,44*sc,0,165*sc);
-  bg.addColorStop(0,'#fff0c4'); bg.addColorStop(.45,'#ecd9a8'); bg.addColorStop(1,'#d0b782');
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  if(ctx.roundRect) ctx.roundRect(-14*sc, 44*sc, 28*sc, 122*sc, 9*sc);
-  else ctx.rect(-14*sc, 44*sc, 28*sc, 122*sc);
-  ctx.fill();
-  // blade edge highlight + sticker
-  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2*sc;
-  ctx.beginPath(); ctx.moveTo(8*sc,50*sc); ctx.lineTo(8*sc,160*sc); ctx.stroke();
-  ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 3*sc;
-  ctx.beginPath(); ctx.moveTo(-6*sc,70*sc); ctx.lineTo(6*sc,70*sc); ctx.stroke();
-  ctx.restore();
-
-  // ── arms reaching to bat ──
-  ctx.strokeStyle = '#2fa05a'; ctx.lineWidth = 12*sc; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(-6*sc,-BH*0.80); ctx.lineTo(10*sc,-BH*0.64); ctx.stroke();
-
-  ctx.restore();
-}
-
-function ballPos(b){
-  const t = clamp(b.t, 0, 1);
-  const pw = lerp(G.pitchTopW, G.pitchBotW, t);
-  let x = G.cx + Math.sin(t*Math.PI) * b.swing * pw * 1.05;
-  let y = lerp(G.bowlY, G.batY + G.s*0.055, Math.pow(t, 1.12));
-
-  if(b.type === 'bouncer'){
-    y -= Math.sin(t*Math.PI) * G.s * 0.10 * (1 - t*0.35);
-  }
-  const hop = Math.max(0, t-0.62);
-  y -= Math.sin(clamp(hop,0,1)*Math.PI*0.9) * G.s * 0.022;
-
-  const r = lerp(G.s*0.006, G.s*0.020, Math.pow(t,1.4)) * G.scaleNear;
-  return {x,y,r,t};
-}
-
-function drawBall(){
-  const b = S.ball; if(!b) return;
-  const {x,y,r} = ballPos(b);
-
-  ctx.fillStyle = `rgba(0,0,0,${.18 + .22*clamp(b.t,0,1)})`;
-  ctx.beginPath(); ctx.ellipse(x, y + r*1.4, r*0.95, r*0.34, 0, 0, Math.PI*2); ctx.fill();
-
-  const bg = ctx.createRadialGradient(x-r*.35, y-r*.4, r*.1, x, y, r);
-  bg.addColorStop(0,'#e05a4a'); bg.addColorStop(.55,'#c0392b'); bg.addColorStop(1,'#8e2418');
-  ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255,255,255,.5)';
-  ctx.lineWidth = Math.max(.8, r*0.16);
-  ctx.beginPath(); ctx.arc(x,y,r*0.68, -0.9, 0.9); ctx.stroke();
-
-  if(b.t > .25 && !b.resolved){
-    ctx.globalAlpha = .26;
-    ctx.fillStyle = '#c0392b';
-    for(let i=1;i<=3;i++){
-      const tt = clamp(b.t - i*0.035, 0, 1);
-      const tp = ballPos({t:tt, swing:b.swing, type:b.type});
-      ctx.beginPath(); ctx.arc(tp.x, tp.y, tp.r*0.75, 0, Math.PI*2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  if(!b.resolved && !S.resultLock && b.t > 0.42){
-    const near = clamp(1 - Math.abs(b.t-CONTACT_T)/0.22, 0, 1);
-    if(near > 0.05){
-      ctx.globalAlpha = near * 0.6;
-      ctx.strokeStyle = near > .8 ? '#ffd93d' : '#9dffb8';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(x, y, r*2.9, 0, Math.PI*2); ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  if(b.resolved && b.runs !== undefined && !b.flashDone){
-    b.flashDone = true;
-    ctx.fillStyle = 'rgba(255,255,255,.45)';
-    ctx.beginPath(); ctx.arc(x,y,r*3.4,0,Math.PI*2); ctx.fill();
+  for(let i=S.rings.length-1;i>=0;i--){
+    const r = S.rings[i];
+    r.life -= dt;
+    if(r.life<=0) S.rings.splice(i,1);
   }
 }
 
 function drawParticles(){
   for(const p of S.particles){
-    ctx.globalAlpha = clamp(p.life,0,1);
+    const a = clamp(p.life,0,1);
+    ctx.globalAlpha = a;
     ctx.fillStyle = p.color;
-    if(p.shape === 'rect'){
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot||0);
-      const w = p.size * 1.9, h = p.size * 0.85;
-      ctx.fillRect(-w/2, -h/2, w, h);
+    if(p.shape==='rect'){
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot||0);
+      ctx.fillRect(-p.size, -p.size*0.42, p.size*2, p.size*0.84);
+      ctx.restore();
+    } else if(p.shape==='stick'){
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot||0);
+      ctx.fillRect(-p.size*0.42, -p.size*2.4, p.size*0.84, p.size*4.8);
       ctx.restore();
     } else {
       ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
@@ -752,120 +691,845 @@ function drawParticles(){
   ctx.globalAlpha = 1;
 }
 
-/* ── loop ────────────────────────────────────────────── */
+function drawRings(){
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for(const r of S.rings){
+    const t = 1 - r.life/r.maxLife;
+    const rad = lerp(r.r0, r.r1, easeOut(t));
+    ctx.globalAlpha = (1-t) * r.alpha;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(0.6, r.w * (1-t*0.7));
+    ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+/* ══════════════════════════════════════════════════════
+   HUD
+   ══════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const hud=$('hud'), hint=$('hint'), tin=$('timing'), tinFill=$('timingFill');
+
+function showTiming(on){ tin.classList.toggle('on', on); }
+
+const ui = {
+  score(v){ $('score').textContent = v; },
+  popScore(){ const el=$('score'); el.classList.add('pop'); setTimeout(()=>el.classList.remove('pop'),130); },
+  balls(v){ $('balls').textContent = Math.floor(v/6)+'.'+(v%6); },
+  wickets(v){
+    const box=$('wkts'); box.innerHTML='';
+    for(let i=0;i<MAX_WICKETS;i++){
+      const d=document.createElement('div');
+      d.className='dot'+(i<v?' out':'');
+      box.appendChild(d);
+    }
+  },
+  reset(){ this.score(0); this.balls(0); this.wickets(0); }
+};
+
+function fly(text,x,y,cls){
+  const el=document.createElement('div');
+  el.className='fly '+cls; el.textContent=text;
+  el.style.left=x+'px'; el.style.top=y+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),1200);
+}
+
+/* ══════════════════════════════════════════════════════
+   WORLD — background, fielders, keeper, bowler, crowd
+   ══════════════════════════════════════════════════════ */
+let crowdPhase = 0;
+
+function drawBackground(t){
+  // sky
+  const sky = ctx.createLinearGradient(0,0,0,G.horizonY);
+  sky.addColorStop(0,'#12062e');
+  sky.addColorStop(.30,'#26104f');
+  sky.addColorStop(.58,'#43195f');
+  sky.addColorStop(.82,'#6f2a5e');
+  sky.addColorStop(1,'#b8436b');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,G.horizonY);
+
+  // stars (parallax)
+  const camX = S.camera.x*0.25;
+  ctx.globalAlpha=.5;
+  for(let i=0;i<54;i++){
+    const sx=((i*137.5 - camX*0.3)%W+W)%W, sy=(i*91.3)%(G.horizonY*0.68);
+    ctx.fillStyle = i%5===0?'#ffe9a8':'#ffffff';
+    ctx.beginPath(); ctx.arc(sx,sy,((i*7)%3)+0.7,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // moon
+  const mx=W*0.80-camX*0.5, my=G.horizonY*0.26, mr=G.s*0.050;
+  const mg=ctx.createRadialGradient(mx,my,0,mx,my,mr*5);
+  mg.addColorStop(0,'rgba(255,240,200,.30)'); mg.addColorStop(1,'rgba(255,240,200,0)');
+  ctx.fillStyle=mg; ctx.beginPath(); ctx.arc(mx,my,mr*5,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff6d8'; ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.fill();
+
+  // floodlights
+  for(const [gx,tint] of [[W*0.09,'157,255,184'],[W*0.91,'92,225,255']]){
+    const fx = gx - camX*0.5;
+    const g=ctx.createRadialGradient(fx,G.horizonY*0.16,0,fx,G.horizonY*0.16,G.s*0.55);
+    g.addColorStop(0,`rgba(${tint},.26)`); g.addColorStop(1,`rgba(${tint},0)`);
+    ctx.globalAlpha=.55; ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(fx,G.horizonY*0.16,G.s*0.55,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#f2fff8';
+    ctx.fillRect(fx-G.s*0.030,G.horizonY*0.095,G.s*0.060,G.s*0.017);
+    ctx.strokeStyle='rgba(200,255,220,.4)';
+    ctx.lineWidth=Math.max(1,G.s*0.0032);
+    ctx.beginPath(); ctx.moveTo(fx,G.horizonY*0.112); ctx.lineTo(fx,G.horizonY*0.29); ctx.stroke();
+  }
+
+  // ── crowd (animated bob + jump) ──
+  const cTop = G.horizonY - G.s*0.070;
+  const cH = G.s*0.072;
+  ctx.fillStyle='#0d0524'; ctx.fillRect(0,cTop,W,cH);
+  const cols=['#ff6b81','#ffd93d','#5ce1ff','#9dffb8','#a78bfa','#f472b6','#ff9f1c','#4ade80'];
+  const jump = S.crowdJump;
+  for(let i=0;i<W;i+=7){
+    const idx=(i/7|0);
+    const ph = crowdPhase*2.2 + idx*0.9;
+    const bob = Math.sin(ph)*1.6 + (jump>0 ? Math.abs(Math.sin(ph*2.4))*G.s*0.028*jump : 0);
+    ctx.fillStyle = cols[idx%cols.length];
+    ctx.globalAlpha = .30 + ((idx*13)%40)/100;
+    const bh = 3.4 + (idx*37)%5 + (jump>0?jump*2:0);
+    ctx.fillRect(i, cTop+cH*0.42+bob, 4.4, bh);
+    // head
+    ctx.globalAlpha = .38 + ((idx*13)%40)/100;
+    ctx.beginPath(); ctx.arc(i+2.2, cTop+cH*0.36+bob, 1.9, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // ── OUT FIELD: shaded ground with radial falloff (reads as a curved bowl) ──
+  const gy0 = G.horizonY, gh = H - G.horizonY;
+  const ground = ctx.createLinearGradient(0, gy0, 0, H);
+  ground.addColorStop(0,   '#4bb96e');
+  ground.addColorStop(0.14,'#3da85f');
+  ground.addColorStop(0.42,'#2f9450');
+  ground.addColorStop(0.74,'#237d42');
+  ground.addColorStop(1,   '#155c33');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, gy0, W, gh);
+
+  // atmospheric depth fog: the ground lightens toward the horizon (aerial perspective)
+  const fog = ctx.createLinearGradient(0, gy0, 0, gy0 + gh*0.52);
+  fog.addColorStop(0,   'rgba(170,215,190,.42)');
+  fog.addColorStop(0.35,'rgba(150,205,175,.18)');
+  fog.addColorStop(1,   'rgba(150,205,175,0)');
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, gy0, W, gh*0.52);
+
+  // warm light spill from the floodlights across the turf
+  for(const [gx, tint, str] of [[W*0.16,'255,246,200',.13],[W*0.84,'200,240,255',.10]]){
+    const gl = ctx.createRadialGradient(gx, gy0+gh*0.5, 0, gx, gy0+gh*0.5, gh*0.95);
+    gl.addColorStop(0, `rgba(${tint},${str})`);
+    gl.addColorStop(1, `rgba(${tint},0)`);
+    ctx.fillStyle = gl;
+    ctx.fillRect(0, gy0, W, gh);
+  }
+
+  // floodlight pools on the turf — two elongated bright ovals
+  for(const [gx, rr, str] of [[W*0.22, 0.42, .16],[W*0.80, 0.36, .13]]){
+    const puddle = ctx.createRadialGradient(gx, gy0+gh*0.30, 0, gx, gy0+gh*0.30, G.s*rr);
+    puddle.addColorStop(0, `rgba(255,255,235,${str})`);
+    puddle.addColorStop(1, 'rgba(255,255,235,0)');
+    ctx.fillStyle = puddle;
+    ctx.fillRect(0, gy0, W, gh);
+  }
+
+  // mow stripes that converge toward the horizon (true perspective)
+  ctx.save();
+  ctx.globalAlpha = .055;
+  const bands = 11;
+  for(let i=0;i<bands;i+=2){
+    // trapezoid slices widen as they come closer
+    const t0 = Math.pow(i/bands, 1.9), t1 = Math.pow((i+1)/bands, 1.9);
+    const y0 = gy0 + gh*t0, y1 = gy0 + gh*t1;
+    const wHalf0 = W*0.5 + t0*W*1.05, wHalf1 = W*0.5 + t1*W*1.05;
+    ctx.fillStyle = '#eaffe8';
+    ctx.beginPath();
+    ctx.moveTo(G.cx-wHalf0, y0); ctx.lineTo(G.cx+wHalf0, y0);
+    ctx.lineTo(G.cx+wHalf1, y1); ctx.lineTo(G.cx-wHalf1, y1);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  // ── BOUNDARY: ellipse drawn with rope posts, in perspective ──
+  const rip = S.boundaryRipple;
+  // soft shadow inside the rope line
+  ctx.strokeStyle = 'rgba(0,0,0,.13)';
+  ctx.lineWidth = Math.max(3, G.s*0.008);
+  ctx.beginPath(); ctx.ellipse(G.cx, G.ropeY+2, G.ropeRX, G.ropeRY, 0, 0, Math.PI*2); ctx.stroke();
+  // rope
+  ctx.strokeStyle = `rgba(255,255,255,${0.40+rip*0.55})`;
+  ctx.lineWidth = Math.max(2, G.s*(0.0045+rip*0.006));
+  ctx.beginPath(); ctx.ellipse(G.cx, G.ropeY, G.ropeRX, G.ropeRY, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = `rgba(157,255,184,${0.45+rip*0.5})`;
+  ctx.lineWidth = Math.max(1, G.s*(0.0018+rip*0.003));
+  ctx.beginPath(); ctx.ellipse(G.cx, G.ropeY, G.ropeRX, G.ropeRY, 0, 0, Math.PI*2); ctx.stroke();
+
+  // ── 30-yard circle ──
+  ctx.strokeStyle = 'rgba(255,255,255,.16)';
+  ctx.lineWidth = Math.max(1.5, G.s*0.0035);
+  ctx.beginPath();
+  ctx.ellipse(G.cx, G.ropeY+gh*0.02, G.ropeRX*0.60, G.ropeRY*0.58, 0, 0, Math.PI*2);
+  ctx.stroke();
+
+  // ── PITCH: slim converging strip with worn patches ──
+  const topW=G.pitchTopW, botW=G.pitchBotW;
+  const pBot=G.batY+G.s*0.108;
+  const pTop=G.horizonY+G.s*0.004;
+  const pg=ctx.createLinearGradient(0,pTop,0,pBot);
+  pg.addColorStop(0,'#b08f56');
+  pg.addColorStop(.42,'#cbab6d');
+  pg.addColorStop(1,'#e6cd93');
+  ctx.fillStyle=pg;
+  ctx.beginPath();
+  ctx.moveTo(G.cx-topW/2,pTop);
+  ctx.lineTo(G.cx+topW/2,pTop);
+  ctx.lineTo(G.cx+botW/2,pBot);
+  ctx.lineTo(G.cx-botW/2,pBot);
+  ctx.closePath(); ctx.fill();
+
+  // subtle edge shading so the strip sits ON the grass
+  ctx.strokeStyle='rgba(0,0,0,.10)';
+  ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(G.cx-topW/2,pTop); ctx.lineTo(G.cx-botW/2,pBot); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(G.cx+topW/2,pTop); ctx.lineTo(G.cx+botW/2,pBot); ctx.stroke();
+
+  // worn patches (bowlers' footmarks)
+  ctx.globalAlpha=.13;
+  ctx.fillStyle='#8a6d3a';
+  for(const [px_,py_,pr_] of [[-0.10,0.30,0.030],[0.09,0.28,0.026],[-0.04,0.55,0.038],[0.05,0.62,0.030]]){
+    const yy = lerp(pTop,pBot,py_);
+    const ww = lerp(topW,botW,py_);
+    ctx.beginPath();
+    ctx.ellipse(G.cx+px_*ww, yy, Math.max(2,ww*pr_*1.6), Math.max(1.5,ww*pr_*0.5), 0,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // creases — bold white
+  const creaseNear = G.batY+G.s*0.098;
+  ctx.strokeStyle='rgba(255,255,255,.85)';
+  ctx.lineWidth=Math.max(2,G.s*0.005);
+  ctx.beginPath();
+  ctx.moveTo(G.cx-botW*0.40, creaseNear);
+  ctx.lineTo(G.cx+botW*0.40, creaseNear);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(G.cx-topW*0.75, pTop+G.s*0.012);
+  ctx.lineTo(G.cx+topW*0.75, pTop+G.s*0.012);
+  ctx.stroke();
+
+  // far stumps
+  drawStumps(G.cx, pTop+G.s*0.010, G.s*0.019, 3, .5);
+}
+
+function drawStumps(x,y,h,n,alpha){
+  ctx.save(); ctx.globalAlpha=alpha;
+  const w=Math.max(1.6,h*0.085);
+  for(let i=0;i<n;i++){
+    const ox=(i-(n-1)/2)*(w*2.0);
+    const grd=ctx.createLinearGradient(x+ox-w/2,y-h,x+ox+w/2,y);
+    grd.addColorStop(0,'#f7f2e0'); grd.addColorStop(.5,'#ded4b4'); grd.addColorStop(1,'#b8ad88');
+    ctx.fillStyle=grd;
+    ctx.fillRect(x+ox-w/2,y-h,w,h);
+  }
+  // bails
+  ctx.fillStyle='#eee5c8';
+  ctx.fillRect(x-w*2.2,y-h-w*0.55,w*4.4,Math.max(1.2,w*0.55));
+  ctx.restore();
+}
+
+/* ── fielders ── */
+const FIELDER_SPOTS = [
+  {a: 0.35, r:0.55}, {a: 0.95, r:0.72}, {a: 1.45, r:0.88},
+  {a: 1.95, r:0.64}, {a: 2.35, r:0.90}, {a: 2.80, r:0.70},
+  {a:-0.35, r:0.62}, {a:-0.95, r:0.85}
+];
+let fielders = [];
+function initFielders(){
+  fielders = FIELDER_SPOTS.map((sp,i)=>({
+    a: sp.a, r: sp.r,   // polar around rope ellipse
+    chase: 0, x:0, y:0, phase: rnd(0,6.28), size: rnd(.92,1.12),
+    run: 0
+  }));
+  placeFielders();
+}
+function fielderXY(f, extra=0){
+  const rx = G.ropeRX*(1+extra), ry = G.ropeRY*(1+extra);
+  const x = G.cx + Math.cos(f.a)*rx*f.r;
+  const y = G.ropeY + Math.sin(f.a)*ry*f.r;
+  return {x,y};
+}
+// depth scale: players further away are smaller
+function depthScale(y){
+  const t = clamp((y - G.horizonY) / (H - G.horizonY), 0, 1);
+  return lerp(0.34, 1.15, Math.pow(t, 1.35));
+}
+function placeFielders(){
+  for(const f of fielders){ const p=fielderXY(f); f.x=p.x; f.y=p.y; }
+}
+function drawFielder(f,t){
+  const scale = depthScale(f.y) * f.size * (G.s/430);
+  const bob = Math.sin(t*2 + f.phase)*(f.chase>0? 6.5 : 1.8)*scale;
+  const x=f.x, y=f.y+bob;
+  const h = 44*scale;
+  const lw = Math.max(0.7, scale);
+
+  // contact shadow
+  ctx.fillStyle='rgba(0,0,0,.26)';
+  ctx.beginPath(); ctx.ellipse(x, f.y+1.5, 7.5*scale, 2.6*scale, 0,0,Math.PI*2); ctx.fill();
+
+  const chasing = f.chase > 0;
+  const kit  = chasing ? '#ffd93d' : '#f4f1e4';   // whites / flashing yellow when chasing
+  const kitD = chasing ? '#e8a800' : '#d9d4c0';
+
+  // legs
+  const stride = chasing ? Math.sin(t*18+f.phase)*2.6*scale : Math.sin(t*1.4+f.phase)*0.35*scale;
+  ctx.strokeStyle = kit; ctx.lineWidth = 2.9*lw; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-1.3*scale, y-h*0.46); ctx.lineTo(x-2.2*scale+stride, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+1.3*scale, y-h*0.46); ctx.lineTo(x+2.2*scale-stride, y); ctx.stroke();
+
+  // torso — slightly tapered
+  const tw = 3.6*scale;
+  ctx.fillStyle = kit;
+  ctx.beginPath();
+  ctx.moveTo(x-tw*0.85, y-h*0.84);
+  ctx.lineTo(x+tw*0.85, y-h*0.84);
+  ctx.lineTo(x+tw, y-h*0.42);
+  ctx.lineTo(x-tw, y-h*0.42);
+  ctx.closePath(); ctx.fill();
+  // shading on the right side
+  ctx.fillStyle = kitD; ctx.globalAlpha=.55;
+  ctx.beginPath();
+  ctx.moveTo(x+tw*0.30, y-h*0.84);
+  ctx.lineTo(x+tw*0.85, y-h*0.84);
+  ctx.lineTo(x+tw, y-h*0.42);
+  ctx.lineTo(x+tw*0.30, y-h*0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha=1;
+
+  // arms — out when chasing, by the sides when idle
+  ctx.strokeStyle = kit; ctx.lineWidth = 2.2*lw;
+  const armUp = chasing ? Math.sin(t*18+f.phase)*3.2*scale : 0;
+  ctx.beginPath(); ctx.moveTo(x-tw*0.75, y-h*0.78); ctx.lineTo(x-tw*1.5, y-h*0.52+armUp); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+tw*0.75, y-h*0.78); ctx.lineTo(x+tw*1.5, y-h*0.52-armUp); ctx.stroke();
+
+  // head
+  ctx.fillStyle='#dfbd9c';
+  ctx.beginPath(); ctx.arc(x, y-h*0.905, 2.9*scale, 0, Math.PI*2); ctx.fill();
+
+  // cap
+  ctx.fillStyle='#123a26';
+  ctx.beginPath(); ctx.arc(x, y-h*0.925, 3.1*scale, Math.PI*0.98, Math.PI*2.02); ctx.fill();
+  ctx.fillRect(x+1.4*scale, y-h*0.925, 2.6*scale, 1.3*scale);  // peak
+
+  // subtle rim light from the floodlights
+  ctx.globalAlpha=.35; ctx.strokeStyle='#ffffff'; ctx.lineWidth=0.8*lw;
+  ctx.beginPath(); ctx.arc(x, y-h*0.905, 2.9*scale, -2.4, -0.7); ctx.stroke();
+  ctx.globalAlpha=1;
+}
+
+
+function drawFielders(t){
+  // sort by y for depth
+  const sorted = fielders.slice().sort((a,b)=>a.y-b.y);
+  for(const f of sorted) drawFielder(f,t);
+}
+
+/* ── keeper ── */
+function drawKeeper(t){
+  const x = G.cx + G.s*0.088;
+  const y = G.batY + G.s*0.055;
+  const sc = G.s*0.0015;
+  const crouch = 1 - S.keeperReach*0.35;
+
+  ctx.fillStyle='rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(x, y+3*sc, 26*sc, 8*sc, 0,0,Math.PI*2); ctx.fill();
+
+  // legs (crouched)
+  ctx.strokeStyle='#f7f4ea'; ctx.lineWidth=13*sc; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-8*sc, y-40*sc*crouch); ctx.lineTo(x-14*sc, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+8*sc, y-40*sc*crouch); ctx.lineTo(x+14*sc, y); ctx.stroke();
+
+  // body
+  ctx.fillStyle='#123a26';
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(x-16*sc, y-86*sc*crouch, 32*sc, 50*sc*crouch, 9*sc);
+  else ctx.rect(x-16*sc, y-86*sc*crouch, 32*sc, 50*sc*crouch);
+  ctx.fill();
+
+  // head + helmet
+  ctx.fillStyle='#e9c9a3';
+  ctx.beginPath(); ctx.arc(x, y-96*sc*crouch, 11*sc, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#0d2b1c';
+  ctx.beginPath(); ctx.arc(x, y-100*sc*crouch, 13*sc, Math.PI*0.95, Math.PI*2.05); ctx.fill();
+
+  // gloves — reach up when ball passes
+  const reach = S.keeperReach;
+  ctx.fillStyle='#ffffff';
+  const gy = y - (36 + reach*34)*sc*crouch;
+  ctx.beginPath(); ctx.arc(x-15*sc, gy, 8*sc, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+15*sc, gy, 8*sc, 0, Math.PI*2); ctx.fill();
+}
+
+/* ── bowler run-up ── */
+function drawBowler(){
+  const b = S.ball;
+  if(!b || b.t > 0.22) return;
+  const prog = clamp(b.t/0.22, 0, 1);
+  const x = G.cx + G.s*0.045 - prog*G.s*0.10;
+  const y = G.horizonY + G.s*0.030;
+  const sc = G.s*0.0011;
+  const lunge = Math.sin(prog*Math.PI)*10*sc;
+
+  ctx.fillStyle='rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(x, y+2, 20*sc, 6*sc, 0,0,Math.PI*2); ctx.fill();
+
+  ctx.strokeStyle='#f0ede0'; ctx.lineWidth=7*sc; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-4*sc, y-30*sc); ctx.lineTo(x-9*sc-lunge, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+4*sc, y-30*sc); ctx.lineTo(x+9*sc+lunge, y); ctx.stroke();
+
+  ctx.fillStyle='#1e5f3f';
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(x-9*sc, y-56*sc, 18*sc, 30*sc, 5*sc);
+  else ctx.rect(x-9*sc, y-56*sc, 18*sc, 30*sc);
+  ctx.fill();
+
+  ctx.fillStyle='#e0c0a0';
+  ctx.beginPath(); ctx.arc(x, y-63*sc, 7*sc, 0, Math.PI*2); ctx.fill();
+
+  // bowling arm swings over
+  const armAng = lerp(-2.4, 0.5, prog);
+  ctx.strokeStyle='#1e5f3f'; ctx.lineWidth=5*sc;
+  ctx.beginPath();
+  ctx.moveTo(x, y-50*sc);
+  ctx.lineTo(x + Math.cos(armAng)*22*sc, y-50*sc + Math.sin(armAng)*22*sc);
+  ctx.stroke();
+}
+
+/* ══════════════════════════════════════════════════════
+   BATSMAN
+   ══════════════════════════════════════════════════════ */
+function drawBatsman(){
+  const bx = G.batX, by = G.batY + G.s*0.085;
+  const sc = G.s*0.00105;
+
+  let swingP = 0;
+  if(S.swingT >= 0){
+    swingP = clamp(S.swingT/S.swingDur, 0, 1);
+  }
+  // pose: idle 0 → follow-through 1
+  const pose = S.batsmanPose;
+  const sw = swingP>0
+    ? (swingP<.42 ? Math.pow(swingP/.42, 1.7) : 1 - Math.pow((swingP-.42)/.58, 2.2)*0.35)
+    : 0;
+
+  ctx.save();
+  ctx.translate(bx,by);
+
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,.30)';
+  ctx.beginPath(); ctx.ellipse(0,4,108*sc,23*sc,0,0,Math.PI*2); ctx.fill();
+
+  const BH = 300*sc;
+
+  // legs + pads
+  const padCol='#f7f4ea', strapCol='#1f8f5f';
+  const legShift = pose*6*sc;
+  for(const [ox1,ox2] of [[-15,-20],[15,24]]){
+    ctx.strokeStyle=padCol; ctx.lineWidth=24*sc; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(ox1*sc,-BH*0.46); ctx.lineTo(ox2*sc+legShift,-BH*0.05); ctx.stroke();
+    ctx.strokeStyle=strapCol; ctx.lineWidth=3*sc;
+    for(let i=0;i<3;i++){
+      const ty=-BH*(0.36-i*0.10);
+      ctx.beginPath(); ctx.moveTo((ox1-11)*sc,ty); ctx.lineTo((ox1+11)*sc,ty); ctx.stroke();
+    }
+    ctx.strokeStyle='#e8e4d4'; ctx.lineWidth=22*sc;
+    ctx.beginPath(); ctx.moveTo(ox2*sc+legShift,-BH*0.05); ctx.lineTo((ox2+3)*sc+legShift,0); ctx.stroke();
+  }
+
+  // torso
+  const jg=ctx.createLinearGradient(0,-BH*0.9,0,-BH*0.42);
+  jg.addColorStop(0,'#35a862'); jg.addColorStop(1,'#1c7a3f');
+  ctx.fillStyle=jg;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(-32*sc,-BH*0.88,66*sc,BH*0.46,16*sc);
+  else ctx.rect(-32*sc,-BH*0.88,66*sc,BH*0.46);
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.32)'; ctx.lineWidth=2*sc;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(-32*sc,-BH*0.88,66*sc,BH*0.46,16*sc);
+  else ctx.rect(-32*sc,-BH*0.88,66*sc,BH*0.46);
+  ctx.stroke();
+
+  // head + helmet
+  ctx.fillStyle='#e9c9a3';
+  ctx.beginPath(); ctx.arc(9*sc,-BH*0.93,20*sc,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#123a26';
+  ctx.beginPath(); ctx.arc(9*sc,-BH*0.97,22*sc,Math.PI*0.98,Math.PI*2.02); ctx.fill();
+  ctx.fillStyle='#0d2b1c';
+  ctx.beginPath(); ctx.ellipse(24*sc,-BH*0.945,13*sc,4.5*sc,-0.15,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='rgba(220,240,230,.75)'; ctx.lineWidth=2*sc;
+  ctx.beginPath(); ctx.moveTo(21*sc,-BH*0.925); ctx.lineTo(33*sc,-BH*0.912); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(21*sc,-BH*0.900); ctx.lineTo(33*sc,-BH*0.898); ctx.stroke();
+
+  // ── bat with motion blur ──
+  const ang = lerp(-0.45, 1.55, sw) + pose*0.35;
+
+  // motion trail of the bat when swinging fast
+  if(swingP>0.08 && swingP<0.72){
+    const blur = 3;
+    for(let i=blur;i>0;i--){
+      const a2 = lerp(-0.45,1.55, clamp(sw - i*0.10,0,1)) + pose*0.35;
+      ctx.save();
+      ctx.translate(10*sc,-BH*0.60);
+      ctx.rotate(a2);
+      ctx.globalAlpha = 0.075*i;
+      ctx.fillStyle='#ffffff';
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(-14*sc,44*sc,28*sc,122*sc,9*sc);
+      else ctx.rect(-14*sc,44*sc,28*sc,122*sc);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;
+  }
+
+  ctx.save();
+  ctx.translate(10*sc,-BH*0.60);
+  ctx.rotate(ang);
+
+  // handle
+  ctx.strokeStyle='#2b1d10'; ctx.lineWidth=7*sc; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,40*sc); ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1.4*sc;
+  for(let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(-4*sc,(6+i*8)*sc); ctx.lineTo(4*sc,(8+i*8)*sc); ctx.stroke(); }
+  ctx.fillStyle='#c8b58a';
+  ctx.beginPath(); ctx.arc(0,40*sc,7*sc,0,Math.PI*2); ctx.fill();
+
+  // blade
+  const bg=ctx.createLinearGradient(0,44*sc,0,165*sc);
+  bg.addColorStop(0,'#fff0c4'); bg.addColorStop(.45,'#ecd9a8'); bg.addColorStop(1,'#d0b782');
+  ctx.fillStyle=bg;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(-14*sc,44*sc,28*sc,122*sc,9*sc);
+  else ctx.rect(-14*sc,44*sc,28*sc,122*sc);
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=2*sc;
+  ctx.beginPath(); ctx.moveTo(8*sc,50*sc); ctx.lineTo(8*sc,160*sc); ctx.stroke();
+  ctx.strokeStyle='#c0392b'; ctx.lineWidth=3*sc;
+  ctx.beginPath(); ctx.moveTo(-6*sc,70*sc); ctx.lineTo(6*sc,70*sc); ctx.stroke();
+  ctx.restore();
+
+  // arms
+  ctx.strokeStyle='#35a862'; ctx.lineWidth=12*sc; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-6*sc,-BH*0.80); ctx.lineTo(10*sc,-BH*0.64); ctx.stroke();
+
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════════════════
+   BALL RENDER
+   ══════════════════════════════════════════════════════ */
+function drawBall(){
+  const b = S.ball; if(!b) return;
+
+  // in flight after contact
+  if(b.flight){
+    const f = b.flight;
+    const r = G.s*0.016 * clamp(1 - f.t*0.55, 0.45, 1);
+
+    // trail ribbon
+    if(f.t > 0.01){
+      ctx.save();
+      ctx.globalCompositeOperation='lighter';
+      for(let i=1;i<=7;i++){
+        const tt = Math.max(0, f.t - i*0.016);
+        const px = f.startX + f.vx*tt;
+        const py = f.startY + f.vy*tt + 0.5*f.g*tt*tt;
+        ctx.globalAlpha = 0.30*(1-i/8);
+        ctx.fillStyle = '#ffb347';
+        ctx.beginPath(); ctx.arc(px,py, r*(1-i*0.09), 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha=1;
+    }
+
+    const bg=ctx.createRadialGradient(f.x-r*.35,f.y-r*.4,r*.1,f.x,f.y,r);
+    bg.addColorStop(0,'#f0705c'); bg.addColorStop(.55,'#c0392b'); bg.addColorStop(1,'#7d1d13');
+    ctx.fillStyle=bg;
+    ctx.beginPath(); ctx.arc(f.x,f.y,r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=Math.max(.8,r*.17);
+    ctx.beginPath(); ctx.arc(f.x,f.y,r*.68,-0.9,0.9); ctx.stroke();
+    return;
+  }
+
+  const {x,y,r} = ballPos(b);
+
+  // shadow on pitch
+  ctx.fillStyle=`rgba(0,0,0,${.16+.26*clamp(b.t,0,1)})`;
+  ctx.beginPath(); ctx.ellipse(x, y+r*1.5, r*1.0, r*0.34, 0,0,Math.PI*2); ctx.fill();
+
+  // motion trail (incoming)
+  if(b.t > .18 && !b.resolved){
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(let i=1;i<=6;i++){
+      const tt = clamp(b.t - i*0.022, 0, 1);
+      const tp = ballPos({t:tt, swingAmt:b.swingAmt, type:b.type});
+      ctx.globalAlpha = 0.26*(1-i/7);
+      ctx.fillStyle = '#ff8a5c';
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, tp.r*(1-i*0.10), 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha=1;
+  }
+
+  // ball body
+  const bg=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);
+  bg.addColorStop(0,'#f0705c'); bg.addColorStop(.55,'#c0392b'); bg.addColorStop(1,'#7d1d13');
+  ctx.fillStyle=bg;
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+
+  // seam
+  ctx.strokeStyle='rgba(255,255,255,.6)';
+  ctx.lineWidth=Math.max(.9,r*0.17);
+  ctx.beginPath(); ctx.arc(x,y,r*0.68,-0.95,0.95); ctx.stroke();
+
+  // ── approach ring cue (shrinks into the perfect window) ──
+  if(!b.resolved && !S.resultLock && b.t > 0.30){
+    const dtn = Math.abs(b.t - CONTACT_T);
+    const near = clamp(1 - dtn/0.26, 0, 1);
+    if(near > 0.02){
+      const gold = near > 0.55;
+      ctx.save();
+      ctx.globalCompositeOperation='lighter';
+      // outer shrinking ring
+      const shrink = lerp(1.0, 0.34, Math.pow(near,0.7));
+      ctx.globalAlpha = .30 + near*0.55;
+      ctx.strokeStyle = gold ? '#ffd93d' : '#9dffb8';
+      ctx.lineWidth = Math.max(1.6, 3.6*(0.4+near));
+      ctx.beginPath(); ctx.arc(x,y,r*(2.9+shrink*2.2),0,Math.PI*2); ctx.stroke();
+      if(gold){
+        ctx.globalAlpha = near*0.85;
+        ctx.strokeStyle = '#fff6d0';
+        ctx.lineWidth = Math.max(1.2, 2.4*near);
+        ctx.beginPath(); ctx.arc(x,y,r*2.35,0,Math.PI*2); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.globalAlpha=1;
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+   MAIN LOOP
+   ══════════════════════════════════════════════════════ */
 function frame(now){
   requestAnimationFrame(frame);
   if(!S.lastT) S.lastT = now;
-  let dt = (now - S.lastT)/1000;
+  let rawDt = (now - S.lastT)/1000;
   S.lastT = now;
-  dt = Math.min(dt, 0.05);
+  rawDt = Math.min(rawDt, 0.05);
 
-  if(S.running && !S.over){
+  // ── hit stop: freeze sim but keep rendering ──
+  let dt = rawDt;
+  if(S.freeze > 0){
+    S.freeze -= rawDt*1000;
+    dt = 0;
+  }
+
+  const t = now/1000;
+  crowdPhase += rawDt;
+
+  if(S.running && !S.over && dt > 0){
     const b = S.ball;
     if(b && !b.resolved){
       b.t += (dt*1000)/b.dur;
-      if(b.t >= 1.03){
-        resolveMiss();          // must run while S.ball is still set
+      if(b.t >= 1.035){
+        resolveMiss();
         S.ball = null;
       } else {
-        tinFill.style.width = clamp((b.t/0.95)*100,0,100) + '%';
+        tinFill.style.width = clamp((b.t/0.95)*100,0,100)+'%';
+        // keeper reacts as ball approaches
+        S.keeperReach = clamp((b.t-0.6)/0.4, 0, 1);
       }
-    } else if(b && b.resolved && !b.out && b.t < 1.06){
-      b.t += (dt*1000)/b.dur;
+    } else if(b && b.resolved && b.flight){
+      updateFlight(b, dt);
     }
 
     if(S.swingT >= 0){
       S.swingT += dt*1000;
-      if(S.swingT > S.swingDur){ S.swingT = -1; S.swinging = false; }
+      if(S.swingT > S.swingDur) S.swingT = -1;
     }
 
+    // queue next ball after a shot
     if(b && b.resolved && b.hit && !b.out && !b.nextQueued){
       b.nextQueued = true;
-      setTimeout(()=>{ S.ball = null; if(S.running && !S.over) newBall(); }, 620);
+      setTimeout(()=>{ S.ball=null; if(S.running && !S.over) newBall(); }, 780);
     }
   }
 
-  updateParticles(dt);
-  if(S.shake > 0) S.shake = Math.max(0, S.shake - dt*60);
+  if(dt > 0){
+    updateParticles(dt);
+  }
+
+  // decays
+  S.shake = Math.max(0, S.shake - rawDt*90);
+  S.flash = Math.max(0, S.flash - rawDt*3.4);
+  S.crowdJump = Math.max(0, S.crowdJump - rawDt*1.0);
+  S.boundaryRipple = Math.max(0, S.boundaryRipple - rawDt*0.8);
+
+  // camera spring
+  const cam = S.camera;
+  cam.zoom += (cam.targetZoom - cam.zoom)*Math.min(1, rawDt*7);
+  cam.targetZoom += (1 - cam.targetZoom)*Math.min(1, rawDt*2.2);
+
+  // batsman pose relax
+  if(S.swingT < 0) S.batsmanPose += (0 - S.batsmanPose)*Math.min(1, rawDt*2.6);
+
+  // fielders chase
+  for(const f of fielders){
+    const home = fielderXY(f);
+    let target = home, activelyChasing = false;
+    if(S.ball && S.ball.flight){
+      const fx = S.ball.flight.x, fy = clamp(S.ball.flight.y, G.horizonY, H);
+      const reach = G.s*0.95;
+      activelyChasing = Math.hypot(fx-home.x, fy-home.y) < reach;
+      if(activelyChasing) target = {x:fx, y:fy};
+    }
+    f.chase = activelyChasing ? 1 : 0;
+    const dx = target.x - f.x, dy = target.y - f.y;
+    const dist = Math.hypot(dx,dy);
+    if(dist > 0.5){
+      const sp = (activelyChasing ? 340 : 40) * rawDt;
+      const k = Math.min(1, sp/Math.max(1,dist));
+      f.x += dx*k; f.y += dy*k;
+    }
+  }
+
+  /* ── RENDER ── */
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
 
   ctx.save();
-  if(S.shake > 0) ctx.translate(rnd(-S.shake,S.shake)*.5, rnd(-S.shake,S.shake)*.5);
-  ctx.clearRect(-40,-40,W+80,H+80);
-  drawBackground();
-  drawStumps(G.cx, G.batY + G.s*0.075, G.s*0.075, 3, 1);
+  // camera transform
+  const sh = S.shake;
+  const jx = sh>0 ? (S.shakeDirX*Math.sin(now*0.06)*sh*0.5 + rnd(-sh,sh)*0.35) : 0;
+  const jy = sh>0 ? (S.shakeDirY*Math.sin(now*0.06)*sh*0.5 + rnd(-sh,sh)*0.35) : 0;
+  ctx.translate(W/2, H/2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-W/2 + jx, -H/2 + jy);
+
+  drawBackground(t);
+  drawFielders(t);
+  drawBowler();
+  drawKeeper(t);
+  drawStumps(G.cx, G.batY + G.s*0.085, G.s*0.078, 3, 1);
   if(S.ball) drawBall();
   drawBatsman();
+  drawRings();
   drawParticles();
+
   ctx.restore();
+
+  // vignette
+  if(vignette) ctx.drawImage(vignette, 0, 0, W, H);
+
+  // flash
+  if(S.flash > 0.004){
+    ctx.globalAlpha = clamp(S.flash,0,0.7);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
 }
 
-/* ── flow ────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════
+   FLOW
+   ══════════════════════════════════════════════════════ */
 function startGame(){
   actx();
   sfx.start();
-  S.running = true; S.over = false;
-  S.score = 0; S.wickets = 0; S.balls = 0;
-  S.particles.length = 0;
-  S.ball = null; S.swingT = -1; S.swinging = false; S.resultLock = false;
+  S.running=true; S.over=false;
+  S.score=0; S.wickets=0; S.balls=0;
+  S.particles.length=0; S.rings.length=0;
+  S.ball=null; S.swingT=-1; S.resultLock=false;
+  S.freeze=0; S.flash=0; S.shake=0;
+  S.camera.zoom=1; S.camera.targetZoom=1;
+  S.batsmanPose=0; S.keeperReach=0;
+  initFielders();
   ui.reset();
   $('startScreen').classList.add('hidden');
   $('endScreen').classList.add('hidden');
   hud.classList.add('on');
   hint.classList.add('on');
-  setTimeout(()=>hint.classList.remove('on'), 2400);
+  setTimeout(()=>hint.classList.remove('on'),2600);
   newBall();
 }
 
 function gameOver(){
-  S.over = true; S.running = false;
-  S.ball = null;
+  S.over=true; S.running=false;
+  S.ball=null;
   showTiming(false);
   sfx.over();
 
-  const prevBest = +(localStorage.getItem('cricfun_best') || 0);
+  const prevBest = +(localStorage.getItem('cricfun_best')||0);
   const isBest = S.score > prevBest;
   if(isBest) localStorage.setItem('cricfun_best', S.score);
 
-  $('endScore').textContent = S.score;
-  $('endBalls').textContent = S.balls;
-  $('endBest').textContent = Math.max(prevBest, S.score);
-  $('newBest').style.display = isBest ? 'block' : 'none';
-  $('endTitle').textContent = S.score >= 50 ? 'Century Maker!' :
-                              S.score >= 25 ? 'Solid Innings' : 'Innings Over';
+  $('endScore').textContent=S.score;
+  $('endBalls').textContent=S.balls;
+  $('endBest').textContent=Math.max(prevBest,S.score);
+  $('newBest').style.display = isBest?'block':'none';
+  $('endTitle').textContent = S.score>=50?'Century Maker!' :
+                              S.score>=25?'Solid Innings':'Innings Over';
   hud.classList.remove('on');
   $('endScreen').classList.remove('hidden');
 }
 
-/* ── input ───────────────────────────────────────────── */
-function onPointer(e){
+/* ══════════════════════════════════════════════════════
+   INPUT
+   ══════════════════════════════════════════════════════ */
+cv.addEventListener('pointerdown', e=>{
   if(e.cancelable) e.preventDefault();
-  if(!S.running || S.over) return;
-  swing();
-}
-cv.addEventListener('pointerdown', onPointer);
-document.addEventListener('pointerdown', (e)=>{
-  if(e.target.closest('.btn')) return;
-  if(e.target.closest('.overlay')) return;
-  if(!S.running) return;
-  onPointer(e);
+  if(S.running && !S.over) swing();
 }, {passive:false});
 
-window.addEventListener('keydown', (e)=>{
-  if(e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp'){
+document.addEventListener('pointerdown', e=>{
+  if(e.target.closest('.btn')||e.target.closest('.overlay')) return;
+  if(!S.running) return;
+  if(e.cancelable) e.preventDefault();
+  swing();
+}, {passive:false});
+
+window.addEventListener('keydown', e=>{
+  if(e.code==='Space'||e.code==='Enter'||e.code==='ArrowUp'){
     e.preventDefault();
     if(!S.running){ if(!S.over) startGame(); return; }
     swing();
   }
 });
 
-$('startBtn').addEventListener('click', (e)=>{ e.stopPropagation(); startGame(); });
-$('againBtn').addEventListener('click', (e)=>{ e.stopPropagation(); startGame(); });
+$('startBtn').addEventListener('click', e=>{ e.stopPropagation(); startGame(); });
+$('againBtn').addEventListener('click', e=>{ e.stopPropagation(); startGame(); });
 
-/* ── boot ────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════
+   BOOT
+   ══════════════════════════════════════════════════════ */
 resize();
+initFielders();
 ui.wickets(0);
-$('endBest').textContent = localStorage.getItem('cricfun_best') || 0;
+$('endBest').textContent = localStorage.getItem('cricfun_best')||0;
 requestAnimationFrame(frame);
+
 })();
 </script>
 </body>
