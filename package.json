@@ -1,0 +1,14 @@
+{
+  "name": "cricfun3d",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/**/*.test.js",
+    "test:watch": "node --watch --test tests/**/*.test.js",
+    "serve": "python3 -m http.server 8765",
+    "lint": "eslint js/"
+  },
+  "devDependencies": {
+    "playwright": "^1.44.0"
+  }
+}
