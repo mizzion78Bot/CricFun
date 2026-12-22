@@ -4,3 +4,5 @@ shot*.js
 debug*.js
 test_*.js
 *.bak
+logo-start-*.png
+verify_logo.js

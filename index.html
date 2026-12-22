@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0a1a10">
-<link rel="icon" type="image/svg+xml" href="cricfun-logo.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>CricFun</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -17,8 +18,8 @@
     backdrop-filter:blur(10px);z-index:20;padding:24px;text-align:center}
   .overlay.hidden{display:none}
 
-  .logo{width:min(78vw,380px);height:auto;margin-bottom:10px;filter:drop-shadow(0 8px 26px rgba(255,77,109,.28))}
-  #endScreen .logo{width:min(52vw,240px);margin-bottom:2px;opacity:.95}
+  .logo{width:min(88vw,470px);height:auto;margin-bottom:10px;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}
+  #endScreen .logo{width:min(64vw,320px);margin-bottom:2px;opacity:.95}
   .tag{color:#6f9a80;font-size:clamp(11px,3vw,13px);letter-spacing:3px;font-weight:800;
     text-transform:uppercase;margin-bottom:26px}
 
@@ -121,7 +122,7 @@
 <div id="hint">Tap to swing</div>
 
 <div class="overlay" id="startScreen">
-  <img src="cricfun-logo.svg" alt="CricFun" class="logo">
+  <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <div class="tag">Timing · Power · Glory</div>
   <button class="btn" id="startBtn">PLAY</button>
   <div class="howto">
@@ -133,7 +134,7 @@
 </div>
 
 <div class="overlay hidden" id="endScreen">
-  <img src="cricfun-logo.svg" alt="CricFun" class="logo">
+  <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <h1 id="endTitle">Innings Over</h1>
   <div class="newbest" id="newBest" style="display:none">★ NEW BEST ★</div>
   <div id="endStats">
