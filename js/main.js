@@ -384,6 +384,7 @@ function startMatch() {
   State.phase = Phases.GUARD;
   showMessage('Guard', 1000);
   nextBall();
+  animate(0);
 }
 
 function nextBall() {
