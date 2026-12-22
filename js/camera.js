@@ -56,6 +56,8 @@ export class CameraSystem {
     if (mode === CameraMode.CHASE) {
       this.chase.blendProgress = 0;
     }
+    // Sync helmet visibility
+    this.setHelmetVisible(mode === CameraMode.FIRST);
   }
 
   update(dt, gameState, batter, bowler, ball) {

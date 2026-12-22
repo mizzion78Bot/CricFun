@@ -39,6 +39,7 @@ scene.fog = new THREE.Fog('#2a6b40', 120, 330);
 // Camera
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 const cameraSystem = new CameraSystem(camera);
+cameraSystem.createHelmetOverlay(document.body);
 
 // Lights
 scene.add(new THREE.HemisphereLight('#d8f2ff', '#2c5a38', 1.45));
@@ -328,9 +329,6 @@ function onViewToggle() {
 }
 
 const input = new InputManager(canvas, onSwingCommit, onViewToggle);
-
-// Create helmet overlay
-cameraSystem.createHelmetOverlay(document.body);
 
 // ===== UI ELEMENTS =====
 const startScreen = document.getElementById('startScreen');
@@ -840,7 +838,7 @@ window.addEventListener('keydown', e => {
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  renderer.setSize(w, h);
+  renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   
