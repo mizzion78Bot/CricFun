@@ -649,24 +649,38 @@ function updateUI() {
   ballNumEl.textContent = State.balls + 1;
   bestEl.textContent = `BEST ${State.best}`;
   wktsEl.textContent = `${State.wkts}/${State.maxWickets} WKTS`;
-  
-  // Timing bar (legacy, keep for reference)
-  if (State.phase === Phases.FLIGHT) {
-    const idealContactTime = State.ballStartTime + (CFG.deliverZ - CFG.contactZ) / Math.max(0.1, Math.abs(ball.vel.z));
-    const progress = Math.min((performance.now() / 1000 - State.ballStartTime) / (idealContactTime - State.ballStartTime), 1);
-    timingFill.style.width = `${progress * 100}%`;
-  } else {
-    timingFill.style.width = '0%';
-  }
-  
-  // Timing ring position (follows ball)
-  if (State.phase === Phases.FLIGHT && timingRing.style.display === 'block') {
+
+  // Timing ring: shrinking teaching aid on the ball during flight (balls 1-6 only)
+  const showRing = State.phase === Phases.FLIGHT && State.balls < 6;
+  if (showRing && ball) {
     const rect = canvas.getBoundingClientRect();
     const vec = new THREE.Vector3(ball.pos.x, ball.pos.y, ball.pos.z).project(camera);
     const x = (vec.x * 0.5 + 0.5) * rect.width;
     const y = (-vec.y * 0.5 + 0.5) * rect.height;
-    timingRing.style.left = `${x}px`;
-    timingRing.style.top = `${y}px`;
+
+    // Shrink as ball approaches contact zone
+    const idealContactTime = State.ballStartTime + (CFG.deliverZ - CFG.contactZ) / Math.max(0.1, Math.abs(ball.vel.z));
+    const now = performance.now() / 1000;
+    const timeToContact = Math.max(0, idealContactTime - now);
+    const totalFlight = Math.max(0.01, idealContactTime - State.ballStartTime);
+    const progress = 1 - timeToContact / totalFlight; // 0 = release, 1 = contact
+
+    // Ring shrinks from 2.9x to 0.34x ball radius as it approaches contact
+    const shrink = 2.9 + 2.6 * progress;
+    const ballScreenR = Math.max(4, (ball.radius * 0.019) * rect.width * shrink); // approximate screen radius
+    const ringSize = ballScreenR * 2;
+
+    timingRing.style.width = ringSize + 'px';
+    timingRing.style.height = ringSize + 'px';
+    timingRing.style.left = (x - ringSize / 2) + 'px';
+    timingRing.style.top = (y - ringSize / 2) + 'px';
+
+    // Gold when in sweet window (last ~15% of flight)
+    const inSweet = progress > 0.85;
+    timingRing.style.borderColor = inSweet ? '#ffd700' : '#9dffb8';
+    timingRing.style.display = 'block';
+  } else {
+    timingRing.style.display = 'none';
   }
 }
 
