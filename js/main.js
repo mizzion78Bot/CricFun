@@ -159,12 +159,12 @@ rope.rotation.x = -Math.PI / 2;
 rope.position.y = 0.03;
 scene.add(rope);
 
-// Sight screen
+// Sight screen — sized to frame the bowler, not blot out the whole horizon
 const sightScreen = new THREE.Mesh(
-  new THREE.PlaneGeometry(30, 12),
-  new THREE.MeshStandardMaterial({ color: '#1a1a1a', side: THREE.DoubleSide })
+  new THREE.PlaneGeometry(16, 7),
+  new THREE.MeshStandardMaterial({ color: '#223326', side: THREE.DoubleSide })
 );
-sightScreen.position.set(0, 6, -CFG.pitchLen - 5);
+sightScreen.position.set(0, 3.5, -CFG.pitchLen - 5);
 scene.add(sightScreen);
 
 // ===== STADIUM: stands, crowd, ad boards, floodlights =====
@@ -181,16 +181,16 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
     scene.add(m);
   }
 
-  // Two-tier stands
-  const standMat = new THREE.MeshStandardMaterial({ color: '#26313d', roughness: 0.95 });
+  // Two-tier stands — lighter, lower profile so they read as structure, not a dark wall
+  const standMat = new THREE.MeshStandardMaterial({ color: '#5a6a78', roughness: 0.85 });
   for (let tier = 0; tier < 2; tier++) {
     const r = CFG.boundaryR + 9 + tier * 9;
-    const y = 2.2 + tier * 3.4;
+    const y = 1.1 + tier * 2.0;
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * Math.PI * 2;
       // leave the sight-screen arc clear behind the bowler
       if (Math.abs(Math.cos(a)) < 0.28 && Math.sin(a) < 0) continue;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(14.5, 4.2, 7.5), standMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(14.5, 2.4, 7.5), standMat);
       m.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
       m.rotation.y = -a + Math.PI / 2;
       scene.add(m);
@@ -208,8 +208,14 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
   for (let i = 0; i < N; i++) {
     const tier = i % 2;
     const r = CFG.boundaryR + 6.5 + tier * 9 + Math.random() * 4.5;
-    const a = Math.random() * Math.PI * 2;
-    dummy.position.set(Math.cos(a) * r, 4.4 + tier * 3.4 + Math.random() * 1.6, Math.sin(a) * r);
+    let a = Math.random() * Math.PI * 2;
+    // Nudge out of the sight-screen arc instead of skipping (avoids leaving
+    // unset instance matrices at the origin, which would place stray crowd
+    // boxes on the pitch).
+    if (Math.abs(Math.cos(a)) < 0.28 && Math.sin(a) < 0) {
+      a = Math.sin(a) < -0.5 ? a + 0.6 : a - 0.6;
+    }
+    dummy.position.set(Math.cos(a) * r, 2.0 + tier * 2.0 + Math.random() * 1.2, Math.sin(a) * r);
     dummy.rotation.y = -a;
     dummy.updateMatrix();
     crowd.setMatrixAt(i, dummy.matrix);
