@@ -110,6 +110,26 @@ export const State = {
   isWin() {
     return this.runs >= this.target;
   },
+
+  // Required run rate per over remaining (balls counted in 6s), null if match over
+  requiredRate() {
+    const ballsLeft = this.maxBalls - this.balls;
+    if (ballsLeft <= 0) return null;
+    const runsNeeded = Math.max(0, this.target - this.runs);
+    return (runsNeeded / ballsLeft) * 6;
+  },
+
+  // Stakes tier used to ramp difficulty/tension as the required rate climbs.
+  // 0 = cruising, 1 = under pressure, 2 = must-attack, 3 = last-ball tension
+  stakesTier() {
+    const rr = this.requiredRate();
+    if (rr === null) return 0;
+    const ballsLeft = this.maxBalls - this.balls;
+    if (ballsLeft <= 2) return 3;
+    if (rr >= 12) return 2;
+    if (rr >= 9) return 1;
+    return 0;
+  },
 };
 
 export const Phases = {

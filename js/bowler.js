@@ -59,7 +59,7 @@ export class Bowler {
     };
   }
 
-  selectDelivery(ballNumber, rng) {
+  selectDelivery(ballNumber, rng, stakesTier = 0) {
     // Plan §7: balls 1-3 slow full tosses/half volleys, 4-6 stock pace, then mix
     if (ballNumber <= 3) {
       this.deliveryType = rng() < 0.5 ? DeliveryType.FULL_TOSS : DeliveryType.HALF_VOLLEY;
@@ -68,7 +68,7 @@ export class Bowler {
       this.deliveryType = DeliveryType.STOCK;
       this.pace = 30 + rng() * 3;
     } else {
-      const types = [
+      let types = [
         DeliveryType.STOCK, DeliveryType.INSWING, DeliveryType.OUTSWING,
         DeliveryType.OFF_SPIN, DeliveryType.LEG_SPIN,
         DeliveryType.YORKER, DeliveryType.BOUNCER, DeliveryType.SLOWER,
@@ -76,6 +76,16 @@ export class Bowler {
       // Never two bouncers in a row
       if (this.lastWasBouncer) {
         types.splice(types.indexOf(DeliveryType.BOUNCER), 1);
+      }
+      // Phase B stakes ramp: as required run rate climbs, weight toward
+      // riskier deliveries (faster pace, fuller/shorter length) so the
+      // bowler visibly "attacks" when the chase is under pressure.
+      const riskyTypes = [DeliveryType.YORKER, DeliveryType.BOUNCER, DeliveryType.OUTSWING, DeliveryType.INSWING];
+      if (stakesTier >= 2) {
+        // Must-attack / last-ball tension: double the odds of a risky delivery
+        types = types.concat(riskyTypes.filter(t => types.includes(t)));
+      } else if (stakesTier === 1) {
+        types = types.concat(riskyTypes.filter(t => types.includes(t)).slice(0, 1));
       }
       this.deliveryType = types[Math.floor(rng() * types.length)];
       this.lastWasBouncer = this.deliveryType === DeliveryType.BOUNCER;
@@ -88,6 +98,8 @@ export class Bowler {
         case DeliveryType.LEG_SPIN: this.pace = 20 + rng() * 3; break;
         default: this.pace = 30 + rng() * 4;
       }
+      // Stakes tier 2+ adds a touch more pace across the board (bowler attacking)
+      if (stakesTier >= 2) this.pace += 1.5;
     }
 
     // Set seam rotation for readable cues

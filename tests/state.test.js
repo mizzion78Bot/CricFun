@@ -97,3 +97,60 @@ describe('State.isWin', () => {
     assert.strictEqual(State.isWin(), false);
   });
 });
+
+describe('State.requiredRate', () => {
+  beforeEach(() => {
+    State.target = 24;
+    State.maxBalls = 12;
+  });
+
+  it('returns null when no balls remain', () => {
+    State.balls = 12;
+    State.runs = 10;
+    assert.strictEqual(State.requiredRate(), null);
+  });
+
+  it('computes runs-per-over needed from runs remaining and balls remaining', () => {
+    State.balls = 6;
+    State.runs = 12;
+    // 12 runs needed off 6 balls = rate of 12
+    assert.strictEqual(State.requiredRate(), 12);
+  });
+
+  it('treats a met target as zero required rate', () => {
+    State.balls = 6;
+    State.runs = 30;
+    assert.strictEqual(State.requiredRate(), 0);
+  });
+});
+
+describe('State.stakesTier', () => {
+  beforeEach(() => {
+    State.target = 24;
+    State.maxBalls = 12;
+  });
+
+  it('is cruising (0) well below the target with balls in hand', () => {
+    State.balls = 2;
+    State.runs = 14; // 10 needed off 10 balls = rate 6
+    assert.strictEqual(State.stakesTier(), 0);
+  });
+
+  it('is under pressure (1) once required rate reaches 9', () => {
+    State.balls = 6;
+    State.runs = 15; // 9 needed off 6 = rate 9
+    assert.strictEqual(State.stakesTier(), 1);
+  });
+
+  it('is must-attack (2) once required rate reaches 12', () => {
+    State.balls = 6;
+    State.runs = 12; // 12 needed off 6 = rate 12
+    assert.strictEqual(State.stakesTier(), 2);
+  });
+
+  it('is last-ball tension (3) with 2 or fewer balls left regardless of rate', () => {
+    State.balls = 10;
+    State.runs = 23; // only 1 run needed, trivial rate
+    assert.strictEqual(State.stakesTier(), 3);
+  });
+});

@@ -442,6 +442,7 @@ const oversEl = document.getElementById('overs');
 const ballNumEl = document.getElementById('ballNum');
 const bestEl = document.getElementById('best');
 const wktsEl = document.getElementById('wkts');
+const reqRateEl = document.getElementById('reqRate');
 const timingFill = document.getElementById('timingFill');
 const timingPerfect = document.getElementById('timingPerfect');
 const viewToggleBtn = document.getElementById('viewToggle') || createViewToggleBtn();
@@ -496,6 +497,7 @@ function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } cat
 function startMatch() {
   State.resetMatch();
   rngSeed = State.seed || 1;
+  lastStakesTier = 0;
   State.phase = Phases.GUARD;
   showMessage('Guard', 1000);
   nextBall();
@@ -516,7 +518,7 @@ function nextBall() {
   trailIndex = 0;
 
   // Select delivery
-  bowler.selectDelivery(State.balls + 1, rng);
+  bowler.selectDelivery(State.balls + 1, rng, State.gameMode === 'chase' ? State.stakesTier() : 0);
 
   // Reset bowler/batter
   bowler.reset();
@@ -597,7 +599,12 @@ function updateBall(dt) {
     }
     // Past the bat without contact -> keeper takes it
     if (ball.pos.z > 0.3) {
-      onDotBall('Keeper takes it');
+      // Swung and missed (committed to a shot) vs. left it alone
+      if (batter.isSwinging() || batter.state === BatterState.FOLLOWTHROUGH) {
+        onBeaten();
+      } else {
+        onDotBall('Left alone');
+      }
       return;
     }
     return;
@@ -909,6 +916,18 @@ function onDotBall(text) {
   afterOutcome(1.4);
 }
 
+function onBeaten() {
+  if (State.phase === Phases.RESULT) return;
+  State.phase = Phases.RESULT;
+  clearTimers();
+  logPracticeDecision('beaten');
+  showMessage('BEATEN!', 1100);
+  audio.play('batEdge', { gain: 0.25 }); // sharp tick-like "swish past" cue, quieter than an edge
+  audio.playCrowd('groan', 0.3);
+  vibrate(8);
+  afterOutcome(1.4);
+}
+
 function checkOver() {
   State.balls++;
   State.deliveryIndex++;
@@ -947,10 +966,47 @@ function showTimingFeedback(errorMs, quality) {
   setTimeout(() => { timingRing.style.display = 'none'; }, 1000);
 }
 
+let lastStakesTier = 0;
+function updateRequiredRate() {
+  if (State.gameMode !== 'chase') { reqRateEl.textContent = ''; return; }
+  const rr = State.requiredRate();
+  const tier = State.stakesTier();
+  const ballsLeft = State.maxBalls - State.balls;
+
+  if (rr === null) {
+    reqRateEl.textContent = '';
+  } else if (ballsLeft <= 2 && ballsLeft > 0) {
+    const runsNeeded = Math.max(0, State.target - State.runs);
+    reqRateEl.textContent = `NEED ${runsNeeded} OFF ${ballsLeft}`;
+    reqRateEl.style.color = '#ff4d4d';
+    reqRateEl.style.fontSize = '13px';
+  } else {
+    reqRateEl.textContent = `RRR ${rr.toFixed(1)}`;
+    reqRateEl.style.color = tier >= 2 ? '#ff4d4d' : tier === 1 ? '#ffd166' : '#8fd0a8';
+    reqRateEl.style.fontSize = '11px';
+  }
+
+  // Pulse + camera tighten when crossing into a higher stakes tier
+  if (tier > lastStakesTier) {
+    reqRateEl.style.transition = 'none';
+    reqRateEl.style.transform = 'scale(1.5)';
+    requestAnimationFrame(() => {
+      reqRateEl.style.transition = 'transform .3s ease';
+      reqRateEl.style.transform = 'scale(1)';
+    });
+    if (tier === 3) {
+      camera.fov = Math.max(48, camera.fov - 6); // slightly tighter FOV for tension
+      camera.updateProjectionMatrix();
+    }
+  }
+  lastStakesTier = tier;
+}
+
 function updateUI() {
   scoreEl.innerHTML = `${State.runs}<span style="font-size:13px;color:#8fd0a8">/${State.target}</span>`;
   oversEl.textContent = `OVERS ${Math.floor(State.balls / 6)}.${State.balls % 6}`;
   ballNumEl.textContent = State.balls + 1;
+  updateRequiredRate();
   bestEl.textContent = `BEST ${State.best}`;
   wktsEl.textContent = `${State.wkts}/${State.maxWickets} WKTS`;
 
