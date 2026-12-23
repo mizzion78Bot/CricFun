@@ -42,7 +42,22 @@ export const State = {
   helmetOn: true,
   reduceMotion: false,
   muted: false,
-  
+  handedness: 'right', // 'right' | 'left'
+
+  // Game mode: 'chase' (target chase) | 'practice' (hand-eye decision practice)
+  gameMode: 'chase',
+
+  // Practice mode state
+  practice: {
+    active: false,
+    ballsCompleted: 0,
+    maxPracticeBalls: 10,
+    decisionLog: [], // {ball, delivery, chosenShot, timingError, quality, outcome, correct}
+    currentDelivery: null,
+    awaitingDecision: false,
+    shotOptions: ['block', 'drive', 'cut', 'pull', 'sweep', 'loft'],
+  },
+
   // Delivery
   currentDelivery: null,
   deliveryIndex: 0,
@@ -107,4 +122,5 @@ export const Phases = {
   RESULT: 'result',
   OVER: 'over',
   PAUSED: 'paused',
+  REPLAY: 'replay',
 };

@@ -161,28 +161,31 @@ export class CameraSystem {
     this.chase.blendProgress = Math.min(this.chase.blendProgress + dt / this.chase.blendDuration, 1);
     const blend = this.easeOutCubic(this.chase.blendProgress);
     
-    // Chase camera: 6m behind and 4m above ball, never below 1.5m
-    const targetHeight = Math.max(1.5, this.chase.height);
-    const behindX = -ball.vel.x * 0.1; // slight lead
-    const behindZ = -ball.vel.z * 0.1;
-    
+    // Chase camera: sit BEHIND the ball along its direction of travel
+    const sp = Math.hypot(ball.vel.x, ball.vel.z);
+    if (sp > 1.5) { this.chase.dirx = ball.vel.x / sp; this.chase.dirz = ball.vel.z / sp; }
+    const dirx = this.chase.dirx || 0;
+    const dirz = this.chase.dirz || -1;
+    const dist = this.chase.distance;
+
     const chaseEye = {
-      x: ball.pos.x + behindX,
-      y: targetHeight,
-      z: ball.pos.z + behindZ - this.chase.distance,
+      x: ball.pos.x - dirx * dist,
+      y: Math.max(1.7, ball.pos.y + 2.2),
+      z: ball.pos.z - dirz * dist,
     };
-    
+
     const chaseLook = {
-      x: ball.pos.x,
-      y: Math.max(0.5, ball.pos.y),
-      z: ball.pos.z,
+      x: ball.pos.x + dirx * 1.5,
+      y: Math.max(0.4, ball.pos.y * 0.7),
+      z: ball.pos.z + dirz * 1.5,
     };
-    
-    // Near rope: drop to low side view
+
+    // Near rope: drop to a low, side-on view of the ball crossing the line
     const distToRope = Math.hypot(ball.pos.x, ball.pos.z);
     if (distToRope > 55) {
-      chaseEye.y = Math.max(1.5, ball.pos.y + 1);
-      chaseEye.z = ball.pos.z - 8;
+      chaseEye.x = ball.pos.x - dirx * 9 - dirz * 5;
+      chaseEye.y = Math.max(1.4, ball.pos.y + 0.8);
+      chaseEye.z = ball.pos.z - dirz * 9 + dirx * 5;
       chaseLook.y = 0.5;
     }
     

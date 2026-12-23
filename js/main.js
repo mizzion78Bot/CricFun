@@ -167,6 +167,86 @@ const sightScreen = new THREE.Mesh(
 sightScreen.position.set(0, 6, -CFG.pitchLen - 5);
 scene.add(sightScreen);
 
+// ===== STADIUM: stands, crowd, ad boards, floodlights =====
+let umpire = null, umpireArmL = null, umpireArmR = null;
+(function createStadium() {
+  // Ad boards just inside the rope
+  const boardCols = ['#123a63', '#8c1f2b', '#c9a227', '#0f5c3a', '#222b3a', '#5a2a82'];
+  const boardGeo = new THREE.BoxGeometry(11, 1.1, 0.25);
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    const m = new THREE.Mesh(boardGeo, new THREE.MeshStandardMaterial({ color: boardCols[i % boardCols.length], roughness: 0.8 }));
+    m.position.set(Math.cos(a) * (CFG.boundaryR + 1.4), 0.55, Math.sin(a) * (CFG.boundaryR + 1.4));
+    m.rotation.y = -a + Math.PI / 2;
+    scene.add(m);
+  }
+
+  // Two-tier stands
+  const standMat = new THREE.MeshStandardMaterial({ color: '#26313d', roughness: 0.95 });
+  for (let tier = 0; tier < 2; tier++) {
+    const r = CFG.boundaryR + 9 + tier * 9;
+    const y = 2.2 + tier * 3.4;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      // leave the sight-screen arc clear behind the bowler
+      if (Math.abs(Math.cos(a)) < 0.28 && Math.sin(a) < 0) continue;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(14.5, 4.2, 7.5), standMat);
+      m.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      m.rotation.y = -a + Math.PI / 2;
+      scene.add(m);
+    }
+  }
+
+  // Crowd: one instanced mesh, random colours
+  const N = 900;
+  const crowdGeo = new THREE.BoxGeometry(0.55, 0.75, 0.5);
+  const crowdMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, N);
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const palette = ['#e64c3c', '#3d7dd8', '#f2c94c', '#ffffff', '#2e8b57', '#e07a2e', '#9b59b6', '#2d2d2d'];
+  for (let i = 0; i < N; i++) {
+    const tier = i % 2;
+    const r = CFG.boundaryR + 6.5 + tier * 9 + Math.random() * 4.5;
+    const a = Math.random() * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * r, 4.4 + tier * 3.4 + Math.random() * 1.6, Math.sin(a) * r);
+    dummy.rotation.y = -a;
+    dummy.updateMatrix();
+    crowd.setMatrixAt(i, dummy.matrix);
+    crowd.setColorAt(i, col.set(palette[Math.floor(Math.random() * palette.length)]));
+  }
+  crowd.instanceMatrix.needsUpdate = true;
+  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+  scene.add(crowd);
+
+  // Floodlights
+  const poleMat = new THREE.MeshStandardMaterial({ color: '#5a6672', roughness: 0.7 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#fff8d6' });
+  [[-52, -52], [52, -52], [-52, 52], [52, 52]].forEach(([x, z]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 26, 6), poleMat);
+    pole.position.set(x, 13, z);
+    scene.add(pole);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, 0.5), lampMat);
+    lamp.position.set(x, 27, z);
+    lamp.lookAt(0, 0, 0);
+    scene.add(lamp);
+  });
+
+  // Umpire at the bowler's end
+  const umpMat = new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.8 });
+  umpire = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.85, 4, 8), umpMat);
+  body.position.y = 1.05; body.castShadow = true; umpire.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), umpMat);
+  head.position.y = 1.68; umpire.add(head);
+  const armGeo = new THREE.CapsuleGeometry(0.05, 0.5, 4, 6);
+  const armL = new THREE.Mesh(armGeo, umpMat); armL.position.set(-0.3, 1.28, 0); armL.rotation.z = 0.25; umpire.add(armL);
+  const armR = new THREE.Mesh(armGeo, umpMat); armR.position.set(0.3, 1.28, 0); armR.rotation.z = -0.25; umpire.add(armR);
+  umpire.position.set(-2.6, 0, -18.6);
+  umpire.rotation.y = 0.3;
+  scene.add(umpire);
+})();
+
 // ===== BALL MESH =====
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.036, 16, 16),
@@ -301,19 +381,26 @@ function createFielders() {
   // 9 fielders in a rough circle
   for (let i = 0; i < 9; i++) {
     const angle = (i / 9) * Math.PI * 2;
-    const r = 45 + Math.random() * 15;
+    const r = 38 + (i % 3) * 8;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(Math.cos(angle) * r, 0.8, Math.sin(angle) * r);
     mesh.castShadow = true;
-    fielderMeshes.push({ mesh, homeAngle: angle, homeR: r, targetPos: null });
+    fielderMeshes.push({ mesh, home: { x: Math.cos(angle) * r, z: Math.sin(angle) * r }, targetPos: null });
     scene.add(mesh);
   }
+  // Wicket-keeper
+  const kGeo = new THREE.CapsuleGeometry(0.13, 1.5, 4, 8);
+  const kMesh = new THREE.Mesh(kGeo, new THREE.MeshStandardMaterial({ color: '#e0b84a', roughness: 0.7 }));
+  kMesh.position.set(0, 0.85, 3.4);
+  kMesh.castShadow = true;
+  fielderMeshes.push({ mesh: kMesh, home: { x: 0, z: 3.4 }, targetPos: null });
+  scene.add(kMesh);
 }
 createFielders();
 
 // ===== GAME OBJECTS =====
 const bowler = new Bowler();
-const batter = new Batter();
+const batter = new Batter(State.handedness || 'right');
 const ball = new Ball();
 State.ball = ball;
 
@@ -358,6 +445,7 @@ const wktsEl = document.getElementById('wkts');
 const timingFill = document.getElementById('timingFill');
 const timingPerfect = document.getElementById('timingPerfect');
 const viewToggleBtn = document.getElementById('viewToggle') || createViewToggleBtn();
+const replayBtn = document.getElementById('replayBtn');
 
 function createViewToggleBtn() {
   const btn = document.createElement('button');
@@ -390,6 +478,21 @@ let lastTime = 0;
 let hitStopTimer = 0;
 let hitStopDuration = 0;
 
+// ===== GAME-CLOCK TIMERS (no gameplay setTimeout) =====
+let gameTimers = [];
+function after(sec, fn) { gameTimers.push({ at: (performance.now() / 1000) + sec, fn }); }
+function clearTimers() { gameTimers = []; }
+function runTimers() {
+  const now = performance.now() / 1000;
+  for (let i = gameTimers.length - 1; i >= 0; i--) {
+    if (now >= gameTimers[i].at) {
+      const tmr = gameTimers.splice(i, 1)[0];
+      try { tmr.fn(); } catch (err) { console.error(err); }
+    }
+  }
+}
+function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
 function startMatch() {
   State.resetMatch();
   rngSeed = State.seed || 1;
@@ -400,48 +503,61 @@ function startMatch() {
 }
 
 function nextBall() {
+  clearTimers();
+  State.missAnnounced = false;
+  State.missAnnounced = false;
   State.resetBall();
+  State.trajectory = [];
+  State.replaySamples = null;
+  replayBtn.classList.add('hidden');
   State.phase = Phases.GUARD;
   ballMesh.visible = false;
   trailLine.geometry.setDrawRange(0, 0);
   trailIndex = 0;
-  
+
   // Select delivery
   bowler.selectDelivery(State.balls + 1, rng);
-  
+
   // Reset bowler/batter
   bowler.reset();
   batter.reset();
-  
+  batter.setHandedness(State.handedness || 'right');
+
   // Position ball at bowler's hand
   const handPos = bowler.getHandPosition();
   ball.reset(handPos.x, handPos.y, handPos.z, 0, 0, 0);
   ballMesh.position.set(handPos.x, handPos.y, handPos.z);
   ballMesh.visible = true;
-  
+
+  fielderMeshes.forEach(f => { f.targetPos = null; });
   showMessage(`Ball ${State.balls + 1}`, 800);
-  
-  // Start bowler run-up after guard
-  setTimeout(() => {
+
+  // Start bowler run-up after guard (game clock)
+  after(0.8, () => {
     if (State.phase === Phases.GUARD) {
       State.phase = Phases.RUNUP;
       State.ballStartTime = performance.now() / 1000;
       audio.playFootsteps();
     }
-  }, 800);
+  });
 }
 
 function releaseBall() {
-  const handPos = bowler.getHandPosition();
-  const vel = bowler.getReleaseVelocity();
-  
+  // Use synchronized release data: position from hand bone + velocity
+  const release = bowler.getReleaseData();
+  const handPos = release.position;
+  const vel = release.velocity;
+
   ball.reset(handPos.x, handPos.y, handPos.z, vel.x, vel.y, vel.z);
   ballMesh.position.set(handPos.x, handPos.y, handPos.z);
   ballMesh.visible = true;
-  
+
   State.phase = Phases.FLIGHT;
-  batter.startBacklift(State.ballStartTime);
-  
+  State.releaseTime = performance.now() / 1000;
+  State.ballStartTime = State.releaseTime;
+  State.trajectory = [{ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }];
+  batter.startBacklift(State.releaseTime);
+
   // Highlight ball at release
   ballMesh.material.emissive.setHex(0xffff00);
   ballMesh.material.emissiveIntensity = 1;
@@ -452,61 +568,101 @@ function releaseBall() {
 
 function updateBall(dt) {
   if (State.phase !== Phases.FLIGHT && State.phase !== Phases.CHASE) return;
-  
+
   stepBall(ball, dt);
   ballMesh.position.set(ball.pos.x, ball.pos.y, ball.pos.z);
-  
-  // Check for bounce
+
+  // Record trajectory for replay
+  if (State.trajectory && State.trajectory.length < 600) {
+    State.trajectory.push({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z });
+  }
+
+  // Bounce sound
   if (ball.pos.y <= ball.radius + 0.01 && ball.vel.y > -0.5 && ball.vel.y < 0.5 && !ball.bouncedSinceHit) {
-    // Just bounced
     audio.playBounce({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z });
   }
-  
-  // Check for stumps hit (bowled)
+
   if (State.phase === Phases.FLIGHT) {
-    if (ball.pos.z >= -0.1 && ball.pos.z <= 0.1 && 
+    // Stumps hit (bowled)
+    if (ball.pos.z >= -0.1 && ball.pos.z <= 0.1 &&
         Math.abs(ball.pos.x) <= 0.114 && ball.pos.y <= 0.711) {
       onBowled();
       return;
     }
-  }
-  
-  // Check boundary
-  if (isSix(ball)) {
-    onBoundary(6);
+    // Past the bat without contact -> keeper takes it
+    if (ball.pos.z > 0.3) {
+      onDotBall('Keeper takes it');
+      return;
+    }
     return;
   }
-  if (isFour(ball)) {
-    onBoundary(4);
-    return;
+
+  // ===== CHASE =====
+
+  // Catch: in the air, dropping, a fielder underneath it
+  if (!ball.bouncedSinceHit && ball.vel.y < 0 && ball.pos.y < 2.4 && ball.pos.y > 0.2) {
+    for (const f of fielderMeshes) {
+      const d = Math.hypot(f.mesh.position.x - ball.pos.x, f.mesh.position.z - ball.pos.z);
+      if (d < 1.2) { onCaught(); return; }
+    }
   }
-  
-  // Ball stopped or far away
-  if (ball.vel.x === 0 && ball.vel.y === 0 && ball.vel.z === 0) {
-    // Ball dead
+
+  // Boundary
+  if (isSix(ball)) { onBoundary(6); return; }
+  if (isFour(ball)) { onBoundary(4); return; }
+
+  // Ball dies in the field -> running between wickets
+  const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
+  const grounded = ball.pos.y <= ball.radius + 0.08;
+  if ((grounded && speed < 1.1) || performance.now() / 1000 - State.chaseStart > 7) {
+    const dist = Math.hypot(ball.pos.x, ball.pos.z);
+    onRuns(dist < 26 ? 1 : dist < 46 ? 2 : 3);
   }
 }
 
 function checkContact() {
   // Ideal contact time: when ball reaches contactZ
-  const idealContactTime = State.ballStartTime + (CFG.deliverZ - CFG.contactZ) / Math.abs(ball.vel.z);
-  
+  const idealContactTime = State.ballStartTime + (CFG.contactZ - CFG.deliverZ) / Math.max(0.1, Math.abs(ball.vel.z));
+
   // Batter updates and checks for contact
   const batFace = batter.update(1/60, ball.pos, idealContactTime);
-  
-  if (batter.state === BatterState.CONTACT) {
+
+  if (batter.state === BatterState.CONTACT && batter.contactResolved) {
+    batter.contactResolved = false;
+    // Swing but way off the ball -> miss (ball carries on to the keeper)
+    if (batFace.quality === 'miss') {
+      if (!State.missAnnounced) {
+        State.missAnnounced = true;
+        showTimingFeedback(batFace.timingError, 'miss');
+        showMessage('MISS', 700);
+      }
+      return;
+    }
+    State.missAnnounced = false;
+
     // Contact occurred!
     State.phase = Phases.CONTACT;
     State.hitInfo = batFace;
-    
+
+    // Assertion: bat face must be at the ball on contact frame (sweet hit < 8cm)
+    const batPos = batter.getBatPosition();
+    const contactDist = Math.hypot(
+      batPos.x - ball.pos.x,
+      batPos.y - ball.pos.y,
+      batPos.z - ball.pos.z
+    );
+    if (batFace.quality === 'sweet' && contactDist > 0.08) {
+      console.warn(`Contact distance ${(contactDist*100).toFixed(1)}cm exceeds 8cm threshold`);
+    }
+
     // Calculate ball exit velocity
     const exitVel = calculateExitVelocity(batFace, ball.vel);
     ball.vel = exitVel;
     ball.bouncedSinceHit = false;
-    
+
     // Play sound
     audio.playBatHit(batFace.quality, ball.pos);
-    
+
     // Hit stop
     if (batFace.quality === 'sweet') {
       hitStopDuration = 0.06;
@@ -514,15 +670,22 @@ function checkContact() {
       // Add trail
       addTrailPoint(ball.pos);
     }
-    
+
     // Show timing feedback
     showTimingFeedback(batFace.timingError, batFace.quality);
-    
-    // Camera to chase after follow-through
-    setTimeout(() => {
+
+    // Haptics
+    if (batFace.quality === 'sweet') vibrate(25);
+    else if (batFace.quality === 'good') vibrate(12);
+
+    // Camera to chase after follow-through (game clock)
+    after(0.4, () => {
+      if (State.phase !== Phases.CONTACT) return;
       cameraSystem.setMode(CameraMode.CHASE);
       State.phase = Phases.CHASE;
-    }, 400);
+      State.chaseStart = performance.now() / 1000;
+      fieldersTargetBall();
+    });
   }
 }
 
@@ -564,51 +727,186 @@ function calculateExitVelocity(batFace, incomingVel) {
   return reflected;
 }
 
+// Practice mode: determine if shot choice was correct for the delivery
+function isShotCorrectForDelivery(shotType, deliveryType) {
+  const goodMatches = {
+    'yorker': ['block', 'drive'],
+    'full_toss': ['drive', 'loft'],
+    'half_volley': ['drive', 'loft'],
+    'bouncer': ['block', 'pull'],
+    'stock': ['drive', 'block', 'cut', 'pull'],
+    'inswing': ['drive', 'block'],
+    'outswing': ['drive', 'block'],
+    'off_spin': ['drive', 'cut', 'sweep'],
+    'leg_spin': ['drive', 'pull', 'sweep'],
+    'slower': ['block', 'drive'],
+  };
+  const good = goodMatches[deliveryType] || ['drive', 'block'];
+  return good.includes(shotType);
+}
+
+function logPracticeDecision(outcome) {
+  if (!State.practice.active || !State.practice.currentDelivery || !batter) return;
+  const delivery = State.practice.currentDelivery.type;
+  const shot = batter.shotType;
+  const quality = batter.contactQuality;
+  const correct = isShotCorrectForDelivery(shot, delivery);
+  State.practice.decisionLog.push({
+    ball: State.practice.ballsCompleted,
+    delivery,
+    shot,
+    timingError: batter.timingError,
+    quality,
+    outcome,
+    correct,
+  });
+}
+
+// ===== UMPIRE SIGNALS =====
+let umpireTimer = null;
+function umpireSignal(type) {
+  if (!umpireArmL || !umpireArmR) return;
+  const armL = umpireArmL, armR = umpireArmR;
+  armL.position.set(-0.3, 1.28, 0); armL.rotation.set(0, 0, 0.25);
+  armR.position.set(0.3, 1.28, 0);  armR.rotation.set(0, 0, -0.25);
+  if (type === 'six') {
+    armL.position.y = 2.0; armR.position.y = 2.0;
+    armL.rotation.z = 0; armR.rotation.z = 0;
+  } else if (type === 'four') {
+    armR.rotation.z = -1.55; armR.position.set(0.45, 1.45, 0);
+  } else if (type === 'out') {
+    armR.position.y = 2.0; armR.rotation.z = -0.05;
+  } else if (type === 'dot') {
+    armL.position.set(-0.42, 1.45, 0); armL.rotation.z = 1.25;
+  }
+  if (umpireTimer) clearTimeout(umpireTimer);
+  umpireTimer = setTimeout(() => {
+    armL.position.set(-0.3, 1.28, 0); armL.rotation.set(0, 0, 0.25);
+    armR.position.set(0.3, 1.28, 0);  armR.rotation.set(0, 0, -0.25);
+  }, 1700);
+}
+
+// ===== REPLAY =====
+let replayIdx = 0, replayT = 0, replayPrevMode = null;
+function offerReplay() {
+  if (State.trajectory && State.trajectory.length > 6) {
+    State.replaySamples = State.trajectory.slice();
+    replayBtn.classList.remove('hidden');
+  } else {
+    State.replaySamples = null;
+    replayBtn.classList.add('hidden');
+  }
+}
+function startReplay() {
+  if (!State.replaySamples || State.replaySamples.length < 4) return;
+  clearTimers();
+  replayT = 0; replayIdx = 0;
+  replayPrevMode = cameraSystem.mode;
+  ballMesh.visible = true;
+  ballMesh.material.emissiveIntensity = 0;
+  replayBtn.classList.add('hidden');
+  State.phase = 'replay';
+}
+function updateReplay(dt) {
+  replayT += dt;
+  const s = State.replaySamples;
+  const i = Math.min(s.length - 1, Math.floor(replayT * 60));
+  const p0 = s[i];
+  ballMesh.position.set(p0.x, p0.y, p0.z);
+  const p1 = s[Math.min(s.length - 1, i + 10)];
+  let dx = p1.x - p0.x, dz = p1.z - p0.z;
+  const dl = Math.hypot(dx, dz) || 1;
+  dx /= dl; dz /= dl;
+  // side-on, slightly ahead of the ball
+  camera.position.set(p0.x - dz * 8 + dx * 2, Math.max(1.6, p0.y + 2.0), p0.z + dx * 8 + dz * 2);
+  camera.lookAt(p0.x, Math.max(0.4, p0.y), p0.z);
+  if (i >= s.length - 1 || replayT > 3.2) endReplay();
+}
+function endReplay() {
+  ballMesh.visible = false;
+  State.phase = Phases.RESULT;
+  cameraSystem.setMode(replayPrevMode || CameraMode.FIRST);
+  cameraSystem.setHelmetVisible(State.helmetOn && cameraSystem.mode === CameraMode.FIRST);
+  after(0.7, checkOver);
+}
+
+// ===== OUTCOMES =====
+function afterOutcome(sec) {
+  after(sec, () => { replayBtn.classList.add('hidden'); checkOver(); });
+}
+
 function onBoundary(runs) {
   State.phase = Phases.RESULT;
+  clearTimers();
   State.addRuns(runs);
-  
+  logPracticeDecision(runs >= 4 ? 'boundary' : 'dot');
   if (runs === 6) {
-    showMessage('SIX!', 1500);
+    showMessage('SIX!', 1600);
     audio.playCrowd('roar', 1);
+    umpireSignal('six');
+    vibrate(35);
   } else {
-    showMessage('FOUR!', 1500);
-    audio.playCrowd('roar', 0.6);
+    showMessage('FOUR!', 1600);
+    audio.playCrowd('roar', 0.65);
+    umpireSignal('four');
+    vibrate(25);
   }
-  
-  setTimeout(() => {
-    checkOver();
-  }, 1500);
+  offerReplay();
+  afterOutcome(2.4);
 }
 
 function onBowled() {
   State.phase = Phases.RESULT;
+  clearTimers();
   State.addWicket();
-  showMessage('BOWLED!', 1500);
+  logPracticeDecision('bowled');
+  showMessage('BOWLED!', 1600);
   audio.playStumps(ball.pos);
   audio.playCrowd('groan', 0.8);
-  
-  // Reset stumps visually
-  setTimeout(resetStumps, 1000);
-  
-  setTimeout(() => {
-    checkOver();
-  }, 1500);
+  umpireSignal('out');
+  vibrate(30);
+  resetStumps();
+  offerReplay();
+  afterOutcome(2.4);
 }
 
 function onCaught() {
   State.phase = Phases.RESULT;
+  clearTimers();
   State.addWicket();
-  showMessage('CAUGHT!', 1500);
+  logPracticeDecision('caught');
+  showMessage('CAUGHT!', 1600);
   audio.playCrowd('groan', 0.8);
-  
-  setTimeout(() => {
-    checkOver();
-  }, 1500);
+  umpireSignal('out');
+  vibrate(30);
+  offerReplay();
+  afterOutcome(2.4);
+}
+
+function onRuns(runs) {
+  State.phase = Phases.RESULT;
+  clearTimers();
+  State.addRuns(runs);
+  logPracticeDecision(runs + ' run' + (runs > 1 ? 's' : ''));
+  showMessage(runs === 1 ? '1 RUN' : runs + ' RUNS', 1200);
+  audio.playCrowd('roar', 0.25);
+  afterOutcome(1.5);
+}
+
+function onDotBall(text) {
+  if (State.phase === Phases.RESULT) return;
+  State.phase = Phases.RESULT;
+  clearTimers();
+  logPracticeDecision('dot');
+  showMessage(text || 'DOT BALL', 1100);
+  if (text) umpireSignal('dot');
+  afterOutcome(1.4);
 }
 
 function checkOver() {
-  if (State.isOver()) {
+  State.balls++;
+  State.deliveryIndex++;
+  if (State.isWin() || State.isOver()) {
     State.phase = Phases.OVER;
     const won = State.isWin();
     endTitle.textContent = won ? 'YOU WIN!' : 'INNINGS OVER';
@@ -659,7 +957,7 @@ function updateUI() {
     const y = (-vec.y * 0.5 + 0.5) * rect.height;
 
     // Shrink as ball approaches contact zone
-    const idealContactTime = State.ballStartTime + (CFG.deliverZ - CFG.contactZ) / Math.max(0.1, Math.abs(ball.vel.z));
+    const idealContactTime = State.ballStartTime + (CFG.contactZ - CFG.deliverZ) / Math.max(0.1, Math.abs(ball.vel.z));
     const now = performance.now() / 1000;
     const timeToContact = Math.max(0, idealContactTime - now);
     const totalFlight = Math.max(0.01, idealContactTime - State.ballStartTime);
@@ -746,30 +1044,35 @@ function updateBowlerVisual() {
   });
 }
 
-function updateFielders() {
-  // Simple: fielders run toward ball if it's hit
-  if (State.phase === Phases.CHASE && ball) {
-    fielderMeshes.forEach(f => {
-      if (!f.targetPos && Math.random() < 0.02) {
-        // Some fielders react
-        const angle = Math.atan2(ball.pos.x, ball.pos.z);
-        const dist = Math.hypot(ball.pos.x, ball.pos.z);
-        if (dist < 50) {
-          f.targetPos = { x: ball.pos.x, z: ball.pos.z };
-        }
-      }
-      if (f.targetPos) {
-        const dx = f.targetPos.x - f.mesh.position.x;
-        const dz = f.targetPos.z - f.mesh.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.5) {
-          f.mesh.position.x += dx * 0.02;
-          f.mesh.position.z += dz * 0.02;
-          // Face ball
-          f.mesh.rotation.y = Math.atan2(dx, dz);
-        }
-      }
-    });
+function fieldersTargetBall() {
+  // Predict where the ball will next be playable, then send the nearest two fielders
+  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, bouncedSinceHit: ball.bouncedSinceHit };
+  let landing = { x: ball.pos.x, z: ball.pos.z };
+  for (let step = 0; step < 360; step++) {
+    stepBall(sim, 1 / 60);
+    landing = { x: sim.pos.x, z: sim.pos.z };
+    if (sim.pos.y <= 0.25 && sim.vel.y <= 0) break;
+  }
+  const sorted = fielderMeshes.slice().sort((a, b) =>
+    Math.hypot(a.mesh.position.x - landing.x, a.mesh.position.z - landing.z) -
+    Math.hypot(b.mesh.position.x - landing.x, b.mesh.position.z - landing.z));
+  sorted[0].targetPos = { x: landing.x, z: landing.z };
+  if (sorted[1]) sorted[1].targetPos = { x: landing.x, z: landing.z };
+}
+
+function updateFielders(dt) {
+  const speed = 7.5;
+  for (const f of fielderMeshes) {
+    const goal = (f.targetPos && State.phase === Phases.CHASE) ? f.targetPos : f.home;
+    const dx = goal.x - f.mesh.position.x;
+    const dz = goal.z - f.mesh.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.3) {
+      const s = Math.min(d, speed * dt);
+      f.mesh.position.x += (dx / d) * s;
+      f.mesh.position.z += (dz / d) * s;
+      f.mesh.rotation.y = Math.atan2(dx, dz);
+    }
   }
 }
 
@@ -794,8 +1097,16 @@ function animate(time) {
     if (hitStopTimer <= 0) hitStopTimer = 0;
   }
   
+  if (State.phase === 'replay') {
+    updateReplay(dt);
+    updateUI();
+    renderer.render(scene, camera);
+    return;
+  }
+
   // Update game logic
   if (State.phase !== Phases.MENU && State.phase !== Phases.OVER && State.phase !== Phases.PAUSED) {
+    runTimers();
     // Bowler
     const handPos = bowler.update(dt, performance.now() / 1000 - State.ballStartTime);
     
@@ -818,13 +1129,10 @@ function animate(time) {
     updateBatterVisual();
     
     // Bowler visual
-    if (State.phase === Phases.RUNUP || State.phase === Phases.GATHER || 
-        State.phase === Phases.RELEASE || State.phase === Phases.FOLLOWTHROUGH) {
-      updateBowlerVisual();
-    }
-    
+    updateBowlerVisual();
+
     // Fielders
-    updateFielders();
+    updateFielders(dt);
     
     // Camera
     cameraSystem.update(dt, State, batter, bowler, ball);
@@ -851,6 +1159,7 @@ againBtn.addEventListener('click', () => {
 
 // View toggle
 viewToggleBtn.addEventListener('click', onViewToggle);
+replayBtn.addEventListener('click', (e) => { e.stopPropagation(); startReplay(); });
 
 // Keyboard: V for view toggle
 window.addEventListener('keydown', e => {
@@ -893,10 +1202,211 @@ if (savedMuted === 'true') audio.setMuted(true);
 const savedView = localStorage.getItem('cricfun3d_view');
 if (savedView) cameraSystem.setMode(savedView);
 
+const savedHandedness = localStorage.getItem('cricfun3d_handedness');
+if (savedHandedness) State.handedness = savedHandedness;
+
+// ===== SETTINGS UI =====
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsOverlay = document.getElementById('settingsOverlay');
+const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+const handednessToggle = document.getElementById('handednessToggle');
+const helmetToggle = document.getElementById('helmetToggle');
+const reduceMotionToggle = document.getElementById('reduceMotionToggle');
+const muteToggle = document.getElementById('muteToggle');
+const modeChaseBtn = document.getElementById('modeChase');
+const modePracticeBtn = document.getElementById('modePractice');
+const practiceBtn = document.getElementById('practiceBtn');
+
+function toggleSettingsEl(el, on) {
+  if (on) {
+    el.classList.add('on');
+    el.querySelector('.knob').style.transform = 'translateX(20px)';
+  } else {
+    el.classList.remove('on');
+    el.querySelector('.knob').style.transform = '';
+  }
+}
+
+settingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  settingsOverlay.classList.remove('hidden');
+  // Sync toggles with state
+  toggleSettingsEl(handednessToggle, State.handedness === 'left');
+  toggleSettingsEl(helmetToggle, State.helmetOn);
+  toggleSettingsEl(reduceMotionToggle, State.reduceMotion);
+  toggleSettingsEl(muteToggle, audio.muted);
+  modeChaseBtn.classList.toggle('active', State.gameMode === 'chase');
+  modePracticeBtn.classList.toggle('active', State.gameMode === 'practice');
+});
+
+closeSettingsBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  settingsOverlay.classList.add('hidden');
+  // Save settings
+  localStorage.setItem('cricfun3d_handedness', State.handedness);
+  localStorage.setItem('cricfun3d_view', cameraSystem.mode);
+  localStorage.setItem('cricfun3d_muted', audio.muted);
+  // Apply helmet
+  cameraSystem.setHelmetVisible(State.helmetOn && cameraSystem.mode === CameraMode.FIRST);
+  // Apply batter handedness
+  batter.setHandedness(State.handedness);
+});
+
+function makeToggleHandler(el, key, setter) {
+  return (e) => {
+    e.stopPropagation();
+    const on = !el.classList.contains('on');
+    toggleSettingsEl(el, on);
+    setter(on);
+    localStorage.setItem(key, on ? 'true' : 'false');
+  };
+}
+
+handednessToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const on = !handednessToggle.classList.contains('on');
+  toggleSettingsEl(handednessToggle, on);
+  State.handedness = on ? 'left' : 'right';
+  batter.setHandedness(State.handedness);
+  localStorage.setItem('cricfun3d_handedness', State.handedness);
+});
+
+helmetToggle.addEventListener('click', makeToggleHandler(helmetToggle, 'cricfun3d_helmet', (on) => {
+  State.helmetOn = on;
+  cameraSystem.setHelmetVisible(on && cameraSystem.mode === CameraMode.FIRST);
+}));
+
+reduceMotionToggle.addEventListener('click', makeToggleHandler(reduceMotionToggle, 'cricfun3d_reduceMotion', (on) => {
+  State.reduceMotion = on;
+}));
+
+muteToggle.addEventListener('click', makeToggleHandler(muteToggle, 'cricfun3d_muted', (on) => {
+  audio.setMuted(on);
+}));
+
+modeChaseBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  modeChaseBtn.classList.add('active');
+  modePracticeBtn.classList.remove('active');
+  State.gameMode = 'chase';
+});
+
+modePracticeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  modePracticeBtn.classList.add('active');
+  modeChaseBtn.classList.remove('active');
+  State.gameMode = 'practice';
+});
+
+// ===== PRACTICE MODE =====
+practiceBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  settingsOverlay.classList.add('hidden');
+  startPracticeMode();
+});
+
+function startPracticeMode() {
+  State.gameMode = 'practice';
+  State.practice.active = true;
+  State.practice.ballsCompleted = 0;
+  State.practice.decisionLog = [];
+  startMatch();
+  showMessage('PRACTICE · Watch → Decide → Commit → Hit', 2000);
+}
+
+function startPracticeBall() {
+  if (State.practice.ballsCompleted >= State.practice.maxPracticeBalls) {
+    endPracticeMode();
+    return;
+  }
+  State.practice.ballsCompleted++;
+  State.practice.currentDelivery = null;
+  State.practice.awaitingDecision = false;
+  
+  // Select a random delivery for practice
+  const types = Object.values(DeliveryType);
+  const deliveryType = types[Math.floor(Math.random() * types.length)];
+  const pace = 20 + Math.random() * 15;
+  
+  State.practice.currentDelivery = { type: deliveryType, pace };
+  
+  State.resetBall();
+  State.phase = Phases.GUARD;
+  ballMesh.visible = false;
+  trailLine.geometry.setDrawRange(0, 0);
+  trailIndex = 0;
+  
+  bowler.selectDelivery(State.practice.ballsCompleted, rng);
+  bowler.deliveryType = deliveryType;
+  bowler.pace = pace;
+  bowler.reset();
+  batter.reset();
+  batter.setHandedness(State.handedness || 'right');
+  
+  const handPos = bowler.getHandPosition();
+  ball.reset(handPos.x, handPos.y, handPos.z, 0, 0, 0);
+  ballMesh.position.set(handPos.x, handPos.y, handPos.z);
+  ballMesh.visible = true;
+  
+  showMessage(`Practice ${State.practice.ballsCompleted}/${State.practice.maxPracticeBalls}`, 800);
+  
+  after(0.6, () => {
+    if (State.phase === Phases.GUARD) {
+      State.phase = Phases.RUNUP;
+      State.ballStartTime = performance.now() / 1000;
+      audio.playFootsteps();
+    }
+  });
+}
+
+function endPracticeMode() {
+  State.practice.active = false;
+  State.phase = Phases.OVER;
+  showPracticeResults();
+}
+
+function showPracticeResults() {
+  endTitle.textContent = 'PRACTICE COMPLETE';
+  const correct = State.practice.decisionLog.filter(d => d.correct).length;
+  const total = State.practice.decisionLog.length;
+  const accuracy = total > 0 ? Math.round(correct / total * 100) : 0;
+  
+  let logHtml = `<div>Decision Accuracy: ${correct}/${total} (${accuracy}%)</div>`;
+  State.practice.decisionLog.forEach((d, i) => {
+    logHtml += `<div style="font-size:11px;margin:4px 0;opacity:0.8">
+      Ball ${i+1}: ${d.delivery} → ${d.shot} → ${d.quality} ${d.correct ? '✓' : '✗'}
+    </div>`;
+  });
+  
+  endStats.innerHTML = logHtml;
+  endScreen.classList.remove('hidden');
+  hud.classList.remove('on');
+}
+
+// Modify startMatch to support practice mode
+const origStartMatch = startMatch;
+startMatch = function() {
+  if (State.gameMode === 'practice' && !State.practice.active) {
+    startPracticeBall();
+    return;
+  }
+  origStartMatch();
+};
+
+// Modify checkOver to support practice mode
+const origCheckOver = checkOver;
+checkOver = function() {
+  if (State.gameMode === 'practice') {
+    startPracticeBall();
+    return;
+  }
+  origCheckOver();
+};
+
 // Show start screen
 startBtn.disabled = false;
 startBtn.textContent = 'PLAY';
 document.getElementById('loadStatus').textContent = 'Ready to play';
 
 // Expose for debugging
-window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng };
+window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay };

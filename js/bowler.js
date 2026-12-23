@@ -1,5 +1,4 @@
 // bowler.js - Bowler run-up, gather, release animation (pure logic, no three.js)
-
 import { CFG } from './physics.js';
 
 export const BowlerState = {
@@ -32,7 +31,12 @@ export class Bowler {
     this.releasePoint = { x: 0, y: 2.2, z: -19.6 };
     this.targetContactZ = -0.35;
     this.isRightArm = true;
-    
+    this.lastWasBouncer = false;
+
+    // Seam rotation for readable cues (swing/spin visibility)
+    this.seamRotation = 0; // radians per second
+    this.seamTilt = 0; // current tilt angle for swing
+
     // Joint angles for keyframe animation (radians)
     this.joints = {
       // hips
@@ -67,7 +71,7 @@ export class Bowler {
       const types = [
         DeliveryType.STOCK, DeliveryType.INSWING, DeliveryType.OUTSWING,
         DeliveryType.OFF_SPIN, DeliveryType.LEG_SPIN,
-        DeliveryType.YORKER, DeliveryType.BOUNCER, DeliveryType.SLOWER
+        DeliveryType.YORKER, DeliveryType.BOUNCER, DeliveryType.SLOWER,
       ];
       // Never two bouncers in a row
       if (this.lastWasBouncer) {
@@ -75,7 +79,7 @@ export class Bowler {
       }
       this.deliveryType = types[Math.floor(rng() * types.length)];
       this.lastWasBouncer = this.deliveryType === DeliveryType.BOUNCER;
-      
+
       switch (this.deliveryType) {
         case DeliveryType.YORKER: this.pace = 32 + rng() * 3; break;
         case DeliveryType.BOUNCER: this.pace = 34 + rng() * 2; break;
@@ -85,11 +89,32 @@ export class Bowler {
         default: this.pace = 30 + rng() * 4;
       }
     }
+
+    // Set seam rotation for readable cues
+    switch (this.deliveryType) {
+      case DeliveryType.INSWING:
+      case DeliveryType.OUTSWING:
+        this.seamRotation = 12 + rng() * 4; // visible seam wobble
+        break;
+      case DeliveryType.OFF_SPIN:
+      case DeliveryType.LEG_SPIN:
+        this.seamRotation = 8 + rng() * 3; // slower, spin cue
+        break;
+      case DeliveryType.BOUNCER:
+      case DeliveryType.YORKER:
+        this.seamRotation = 10 + rng() * 3;
+        break;
+      case DeliveryType.SLOWER:
+        this.seamRotation = 4 + rng() * 2; // visibly slower seam
+        break;
+      default:
+        this.seamRotation = 10 + rng() * 4;
+    }
   }
 
   update(dt, gameTime) {
     this.t += dt;
-    
+
     switch (this.state) {
       case BowlerState.MARK:
         if (gameTime > 0.5) { // wait at mark
@@ -98,7 +123,7 @@ export class Bowler {
         }
         this.setMarkPose();
         break;
-        
+
       case BowlerState.RUNUP:
         this.updateRunup();
         if (this.t > this.getRunupDuration()) {
@@ -106,7 +131,7 @@ export class Bowler {
           this.t = 0;
         }
         break;
-        
+
       case BowlerState.GATHER:
         this.updateGather();
         if (this.t > 0.25) {
@@ -114,7 +139,7 @@ export class Bowler {
           this.t = 0;
         }
         break;
-        
+
       case BowlerState.RELEASE:
         this.updateRelease();
         if (this.t > 0.15) {
@@ -122,7 +147,7 @@ export class Bowler {
           this.t = 0;
         }
         break;
-        
+
       case BowlerState.FOLLOWTHROUGH:
         this.updateFollowThrough();
         if (this.t > 0.8) {
@@ -131,7 +156,7 @@ export class Bowler {
         }
         break;
     }
-    
+
     return this.getHandPosition();
   }
 
@@ -152,7 +177,7 @@ export class Bowler {
 
   getRunupDuration() {
     // Spinners get shorter walk-in
-    if (this.deliveryType === DeliveryType.OFF_SPIN || 
+    if (this.deliveryType === DeliveryType.OFF_SPIN ||
         this.deliveryType === DeliveryType.LEG_SPIN) {
       return 1.2;
     }
@@ -162,18 +187,18 @@ export class Bowler {
   updateRunup() {
     const progress = Math.min(this.t / this.getRunupDuration(), 1);
     const eased = this.easeInOutCubic(progress);
-    
+
     // Body leans forward during run-up
     this.joints.spine.x = -0.2 * eased;
     this.joints.spine.y = Math.sin(progress * Math.PI * 4) * 0.05; // slight sway
-    
+
     // Leg drive
     const legPhase = progress * Math.PI * 6;
     this.joints.hipL.x = Math.sin(legPhase) * 0.6 * eased;
     this.joints.hipR.x = -Math.sin(legPhase) * 0.6 * eased;
     this.joints.kneeL.x = Math.max(0, Math.sin(legPhase + 0.5)) * 0.8 * eased;
     this.joints.kneeR.x = Math.max(0, -Math.sin(legPhase + 0.5)) * 0.8 * eased;
-    
+
     // Arm pump
     this.joints.shoulderL.x = -Math.sin(legPhase) * 0.5 * eased;
     this.joints.shoulderR.x = Math.sin(legPhase) * 0.5 * eased;
@@ -185,16 +210,16 @@ export class Bowler {
     // Jump into gather position - front foot plants, back foot drags
     const progress = Math.min(this.t / 0.25, 1);
     const eased = this.easeOutCubic(progress);
-    
+
     this.joints.spine.x = -0.15;
     this.joints.spine.z = 0.1; // slight twist
-    
+
     // Front leg braces
     this.joints.hipL.x = -0.3 * eased;
     this.joints.kneeL.x = 0.6 * eased;
     this.joints.hipR.x = 0.4 * eased;
     this.joints.kneeR.x = 0.2 * eased;
-    
+
     // Bowling arm loads up behind
     this.joints.shoulderR.x = -0.5 * eased;
     this.joints.shoulderR.z = 0.8 * eased;
@@ -206,21 +231,21 @@ export class Bowler {
     // Arm comes over - this is the critical moment
     const progress = Math.min(this.t / 0.15, 1);
     const eased = this.easeOutQuad(progress);
-    
+
     // Torso rotates forward
     this.joints.spine.x = -0.4 * eased;
     this.joints.spine.z = 0.3 * eased;
-    
+
     // Front leg solid
     this.joints.hipL.x = -0.4;
     this.joints.kneeL.x = 0.7;
-    
+
     // Bowling arm whips over
     this.joints.shoulderR.x = -1.8 * eased;
     this.joints.shoulderR.z = 1.2 * eased;
     this.joints.elbowR.x = -0.3 * eased; // arm straightens
     this.joints.wristR.x = 0.2 * eased; // wrist snaps
-    
+
     // Non-bowling arm pulls down
     this.joints.shoulderL.x = 1.0 * eased;
     this.joints.elbowL.x = -0.5 * eased;
@@ -229,16 +254,23 @@ export class Bowler {
   updateFollowThrough() {
     const progress = Math.min(this.t / 0.8, 1);
     const eased = this.easeOutCubic(progress);
-    
+
     // Body continues forward and down
     this.joints.spine.x = -0.6 * eased;
     this.joints.hipL.x = -0.5 * eased;
     this.joints.kneeL.x = 0.5 * eased;
-    
+
     // Bowling arm follows through across body
     this.joints.shoulderR.x = -2.0 * eased;
     this.joints.shoulderR.z = 0.5 * eased;
     this.joints.elbowR.x = 0.5 * eased;
+  }
+
+  // Returns release data: position from hand bone + velocity, synchronized
+  getReleaseData() {
+    const hand = this.getHandPosition();
+    const vel = this.getReleaseVelocity();
+    return { position: { ...hand }, velocity: { ...vel }, hand };
   }
 
   getHandPosition() {
@@ -248,7 +280,7 @@ export class Bowler {
     const upperArmLen = 0.32;
     const foreArmLen = 0.28;
     const handLen = 0.18;
-    
+
     // Shoulder rotation
     const sy = Math.sin(this.joints.shoulderR.y);
     const cy = Math.cos(this.joints.shoulderR.y);
@@ -256,35 +288,35 @@ export class Bowler {
     const cx = Math.cos(this.joints.shoulderR.x);
     const sz = Math.sin(this.joints.shoulderR.z);
     const cz = Math.cos(this.joints.shoulderR.z);
-    
+
     // Upper arm vector (simplified)
     const ux = -sx * cz;
     const uy = -cx;
     const uz = -sx * sz;
-    
+
     const elbow = {
       x: shoulder.x + ux * upperArmLen,
       y: shoulder.y + uy * upperArmLen,
       z: shoulder.z + uz * upperArmLen,
     };
-    
+
     // Forearm extends from elbow
     const elbowAngle = this.joints.elbowR.x;
     const fx = ux * Math.cos(elbowAngle) - uz * Math.sin(elbowAngle);
     const fy = uy;
     const fz = ux * Math.sin(elbowAngle) + uz * Math.cos(elbowAngle);
-    
+
     const wrist = {
       x: elbow.x + fx * foreArmLen,
       y: elbow.y + fy * foreArmLen,
       z: elbow.z + fz * foreArmLen,
     };
-    
+
     // Hand extends from wrist
     const hx = fx;
     const hy = fy;
     const hz = fz;
-    
+
     return {
       x: wrist.x + hx * handLen,
       y: wrist.y + hy * handLen,
@@ -302,7 +334,7 @@ export class Bowler {
     };
     const len = Math.hypot(dir.x, dir.y, dir.z);
     dir.x /= len; dir.y /= len; dir.z /= len;
-    
+
     // Adjust for delivery type
     switch (this.deliveryType) {
       case DeliveryType.FULL_TOSS:
@@ -324,7 +356,7 @@ export class Bowler {
       case DeliveryType.SLOWER:
         dir.y = 0.2; break;
     }
-    
+
     return {
       x: dir.x * this.pace,
       y: dir.y * this.pace,
@@ -335,7 +367,7 @@ export class Bowler {
   easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
   easeOutQuad(t) { return 1 - (1 - t) * (1 - t); }
-  
+
   reset() {
     this.state = BowlerState.MARK;
     this.t = 0;

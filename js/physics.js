@@ -8,6 +8,8 @@ export const CFG = {
   FRICTION: 0.72,
   boundaryR: 62,
   pitchLen: 20.12,
+  deliverZ: -17.5,   // release point (wicket to wicket, projected)
+  contactZ: -1.0,    // popping crease / bat contact plane
 };
 
 export class Ball {
