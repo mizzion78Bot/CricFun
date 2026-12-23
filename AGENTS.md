@@ -3,10 +3,10 @@
 Read this, then `docs/CRICFUN_UX_PLAN.md`.
 
 ## Project
-- Repo `mizzion78Bot/test2`, branch `main`, local `/home/tcy/test2`. Work only in this directory.
-- Live 3D: https://mizzion78bot.github.io/test2/cricfun3d.html
-- Live 2D: https://mizzion78bot.github.io/test2/ (leave unchanged)
-- State at handoff: 3D code at commit 008895b. The plan is not implemented.
+- Repo `mizzion78Bot/CricFun` (local dir name `/home/tcy/test2` is historical, does not match remote), branch `main`. Work only in this directory.
+- Single game, served at site root: https://mizzion78bot.github.io/CricFun/ (file `index.html`, formerly `cricfun3d.html`)
+- The old 2D game was deleted (Dec 2026 product decision — see `.hermes/plans/2026-12-23_cricfun-v2-product-plan.md`). Do not resurrect it.
+- See `.hermes/plans/2026-12-23_cricfun-v2-full-game-design.md` for the full product plan: batting is built, bowling (player-controlled) + match wrapper (bat then bowl, single result) are the next phases.
 
 ## Owner wants
 - Batter's point of view through the helmet: watch the ball come, hit, follow through, excitement to the rope. As close to real cricket as possible, maximum fun.

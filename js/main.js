@@ -530,7 +530,13 @@ function nextBall() {
   ballMesh.visible = true;
 
   fielderMeshes.forEach(f => { f.targetPos = null; });
-  showMessage(`Ball ${State.balls + 1}`, 800);
+  if (State.balls === 0) {
+    showMessage('Swipe where you want to hit it', 2200);
+  } else if (State.balls === 1) {
+    showMessage('Watch the ring — swing when it glows gold', 2000);
+  } else {
+    showMessage(`Ball ${State.balls + 1}`, 800);
+  }
 
   // Start bowler run-up after guard (game clock)
   after(0.8, () => {
