@@ -273,23 +273,26 @@ export class CameraSystem {
     
     this.helmetElement = document.createElement('div');
     this.helmetElement.id = 'helmet-overlay';
+    // NOTE: percentage stops inside repeating-linear-gradient repeat the whole
+    // 62%->70% span across the ENTIRE element (that painted full-screen bars and
+    // hid the pitch). Use a px-period bar tile clipped to the lower 34% via
+    // background-size/position instead.
     this.helmetElement.style.cssText = `
-      position: fixed; inset: 0; pointer-events: none; z-index: 15;
-      background:
+      position: fixed; inset: 0; pointer-events: none; z-index: 8;
+      background-image:
         /* Peak at top — dark brim */
-        linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, transparent 6%),
-        /* Grille bars in lower third only — thin dark bars */
+        linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, transparent 100%),
+        /* Grille bars: thin dark tile, only bottom third */
         repeating-linear-gradient(
           to bottom,
-          transparent 62%,
-          transparent 64%,
-          rgba(0,0,0,0.50) 64%,
-          rgba(0,0,0,0.50) 66%,
-          transparent 66%,
-          transparent 68%,
-          rgba(0,0,0,0.50) 68%,
-          rgba(0,0,0,0.50) 70%
+          transparent 0px,
+          transparent 16px,
+          rgba(0,0,0,0.28) 16px,
+          rgba(0,0,0,0.28) 18px
         );
+      background-size: 100% 6%, 100% 24%;
+      background-position: 0 0, 0 100%;
+      background-repeat: no-repeat, no-repeat;
       /* Slight vignette around edges for helmet feel */
       mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
       -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
