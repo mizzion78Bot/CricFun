@@ -6,6 +6,7 @@ export const CFG = {
   DRAG_K: 0.006,
   REST: 0.45,
   FRICTION: 0.72,
+  MAX_EXIT: 52,      // m/s off the bat at full power
   boundaryR: 62,
   pitchLen: 20.12,
   deliverZ: -17.5,   // release point (wicket to wicket, projected)
@@ -53,6 +54,19 @@ export function stepBall(ball, dt) {
     ball.vel.z *= CFG.FRICTION;
     ball.bouncedSinceHit = true;
   }
+}
+
+// Ball velocity off the bat. batFace.normal is the unit direction of the shot.
+export function exitVelocity(batFace, incomingVel) {
+  const qualityMult = { sweet: 1.0, good: 0.85, ok: 0.65, poor: 0.4 }[batFace.quality] || 0;
+  const rebound = 0.3 * Math.hypot(incomingVel.x, incomingVel.y, incomingVel.z);
+  const speed = CFG.MAX_EXIT * batFace.power * qualityMult + rebound;
+  const n = batFace.normal;
+  return {
+    x: n.x * speed,
+    y: Math.max(2, n.y * speed - incomingVel.y * 0.2),
+    z: n.z * speed,
+  };
 }
 
 export function isSix(ball) {

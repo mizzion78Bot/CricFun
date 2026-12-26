@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/**/*.test.js",
+    "test:browser": "node --test tests/browser/full-match.mjs",
     "test:watch": "node --watch --test tests/**/*.test.js",
     "serve": "python3 -m http.server 8765",
     "lint": "eslint js/"

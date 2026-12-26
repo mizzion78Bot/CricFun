@@ -1,5 +1,9 @@
 // batter.js - Batter backlift, shot animations, follow-through (pure logic)
-import { CFG } from './physics.js';
+import { gradeTiming } from './timingGauge.js';
+
+// How high each shot sends the ball (radians above the ground)
+const SHOT_ELEVATION = { block: 0, drive: 0.06, cut: 0.1, pull: 0.1, sweep: 0.08, loft: 0.45 };
+const MAX_SHOT_YAW = Math.PI * 0.75; // finest angle behind the wicket
 
 export const ShotType = {
   BLOCK: 'block',
@@ -56,7 +60,8 @@ export class Batter {
 
     // Contact point (where ball meets bat)
     this.contactPoint = { x: 0, y: 0, z: 0 };
-    this.batFaceAtContact = { x: 0, y: 0, z: 1 }; // normal vector
+    this.batFaceAtContact = { x: 0, y: 0, z: -1 }; // where the ball goes; the bowler is at -z
+    this.contactPending = false; // a graded swing is waiting for takeContact()
 
     this.releaseTime = 0;
     this.commitTime = 0;
@@ -76,6 +81,7 @@ export class Batter {
     this.contactQuality = 'miss';
     this.edge = false;
     this.timingError = 0;
+    this.contactPending = false;
   }
 
   commitSwing(direction, power, commitTime) {
@@ -94,10 +100,9 @@ export class Batter {
     // dir: x = off/leg (+x = off for right-hander), y = loft/ground (+y = loft)
     const mirror = this.handedness === 'left' ? -1 : 1;
     const absX = Math.abs(dir.x);
-    const absY = Math.abs(dir.y);
 
     if (power < 0.3) return ShotType.BLOCK;
-    if (absY > 0.7) return ShotType.LOFT; // lofted attack
+    if (dir.y > 0.7) return power >= 0.6 ? ShotType.LOFT : ShotType.DRIVE; // long = lofted, short = grounded
     if (absX > 0.7) {
       return dir.x * mirror > 0 ? ShotType.CUT : ShotType.PULL; // off/leg (mirrored for lefty)
     }
@@ -122,7 +127,7 @@ export class Batter {
         break;
 
       case BatterState.CONTACT:
-        if (!this.contactResolved) this.updateContact(ballPos, idealContactTime);
+        this.updateContact(ballPos, idealContactTime);
         break;
 
       case BatterState.FOLLOWTHROUGH:
@@ -196,41 +201,22 @@ export class Batter {
     // Transition to contact
     if (progress >= 1) {
       this.state = BatterState.CONTACT;
-      this.contactResolved = false;
       this.t = 0;
     }
   }
 
   updateContact(ballPos, idealContactTime) {
-    this.contactResolved = true;
     // Calculate timing error
     const actualContactTime = this.commitTime + 0.12;
     this.timingError = (actualContactTime - idealContactTime) * 1000; // ms
+    this.contactQuality = gradeTiming(this.timingError);
 
-    // Determine contact quality
-    const absError = Math.abs(this.timingError);
-    if (absError <= 55) this.contactQuality = 'sweet';
-    else if (absError <= 110) this.contactQuality = 'good';
-    else if (absError <= 180) this.contactQuality = 'ok';
-    else this.contactQuality = 'miss';
-
-    // Bat face at contact - should face the ball
-    // Adjust based on timing: early pulls leg, late pushes off
-    const timingAdjust = this.timingError / 1000 * 0.5; // radians per ms
-    this.joints.spine.z += timingAdjust;
+    // Early swings turn the body towards leg, late ones towards off
+    this.joints.spine.z += this.timingError / 1000 * 0.5;
 
     // Contact point
     this.contactPoint = { ...ballPos };
-
-    // Bat face normal (where ball will go)
-    const m = this.handedness === 'left' ? -1 : 1;
-    const faceYaw = this.joints.spine.z + this.swingDirection.x * 0.5 * m;
-    const facePitch = this.swingDirection.y * 0.4;
-    this.batFaceAtContact = {
-      x: Math.sin(faceYaw),
-      y: Math.sin(facePitch),
-      z: Math.cos(faceYaw) * Math.cos(facePitch),
-    };
+    this.batFaceAtContact = this.shotDirection();
 
     // Edge chance: bad match between shot and line/height
     // Cross-bat to yorker raises edge chance
@@ -240,12 +226,36 @@ export class Batter {
       this.edge = true;
     }
 
-    // Brief freeze frame on sweet hit
-    const freezeTime = this.contactQuality === 'sweet' ? 0.06 : 0;
-    if (this.t >= freezeTime) {
-      this.state = BatterState.FOLLOWTHROUGH;
-      this.t = 0;
+    this.contactPending = true;
+    this.state = BatterState.FOLLOWTHROUGH;
+    this.t = 0;
+  }
+
+  // Unit vector the ball leaves along. The shot goes where the player swiped on
+  // the screen, for both hands: up = past the bowler (-z), right = +x, down = behind.
+  shotDirection() {
+    const d = this.swingDirection;
+    const legSide = this.handedness === 'left' ? 1 : -1;
+    let yaw = d.x === 0 && d.y === 0 ? 0 : Math.atan2(d.x, d.y); // 0 = straight, + = right
+    if (Math.abs(yaw) > MAX_SHOT_YAW) {
+      yaw = MAX_SHOT_YAW * (d.x === 0 ? legSide : Math.sign(d.x));
     }
+    // Early (negative error) drags the ball to leg, late slices it to off
+    yaw -= this.timingError / 1000 * 1.3 * legSide;
+
+    const elevation = SHOT_ELEVATION[this.shotType];
+    return {
+      x: Math.sin(yaw) * Math.cos(elevation),
+      y: Math.sin(elevation),
+      z: -Math.cos(yaw) * Math.cos(elevation),
+    };
+  }
+
+  // Hands over a graded swing exactly once, whatever its quality.
+  takeContact() {
+    if (!this.contactPending) return null;
+    this.contactPending = false;
+    return this.getBatFace();
   }
 
   updateFollowThrough() {
@@ -416,5 +426,6 @@ export class Batter {
     this.swingPower = 1.0;
     this.contactQuality = 'miss';
     this.edge = false;
+    this.contactPending = false;
   }
 }

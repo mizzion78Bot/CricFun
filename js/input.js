@@ -119,7 +119,7 @@ export class InputManager {
     // Tap (no drag) = deterministic block
     if (!this.pointer.hasMoved && !this.pointer.committed) {
       this.onSwingCommit({
-        direction: { x: 0, y: -0.2 }, // straight, along ground
+        direction: { x: 0, y: 0.2 }, // straight back towards the bowler
         power: 0.2,
         commitTime: e.timeStamp,
         isTap: true,
@@ -141,9 +141,9 @@ export class InputManager {
     this.pointer.committed = true;
     this.pointer.commitTime = commitTime;
     
-    // Normalize direction
+    // Normalize direction. Screen y grows downwards; shot y grows upwards.
     const dist = Math.hypot(dx, dy);
-    const dir = dist > 0 ? { x: dx / dist, y: dy / dist } : { x: 0, y: 0 };
+    const dir = dist > 0 ? { x: dx / dist, y: -dy / dist } : { x: 0, y: 0 };
     this.pointer.commitDir = dir;
     
     // Power from drag distance (capped)

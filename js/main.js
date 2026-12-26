@@ -1,7 +1,7 @@
 // main.js - Main game loop, renderer, integration
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
-import { CFG, Ball, stepBall, isSix, isFour, simulateBallFlight } from './physics.js';
+import { CFG, Ball, stepBall, isSix, isFour, exitVelocity } from './physics.js';
 import { State, Phases } from './state.js';
 import { Bowler, BowlerState, DeliveryType } from './bowler.js';
 import { Batter, ShotType, BatterState } from './batter.js';
@@ -618,6 +618,13 @@ function updateBall(dt) {
   }
 
   if (State.phase === Phases.FLIGHT) {
+    // A late swing is still coming down as the ball arrives. Its timing is already
+    // known, so grade it now, before the ball is called bowled or past the bat.
+    if (ball.pos.z >= -0.1 && batter.isSwinging()) {
+      batter.updateContact(ball.pos, idealContactTime());
+      resolveContact();
+      if (State.phase !== Phases.FLIGHT) return;
+    }
     // Stumps hit (bowled)
     if (ball.pos.z >= -0.1 && ball.pos.z <= 0.1 &&
         Math.abs(ball.pos.x) <= 0.114 && ball.pos.y <= 0.711) {
@@ -660,15 +667,19 @@ function updateBall(dt) {
   }
 }
 
-function checkContact() {
-  // Ideal contact time: when ball reaches contactZ
-  const idealContactTime = State.ballStartTime + (CFG.contactZ - CFG.deliverZ) / Math.max(0.1, Math.abs(ball.vel.z));
+// When the ball reaches the bat, worked out from where it is now.
+function idealContactTime() {
+  return performance.now() / 1000 + (CFG.contactZ - ball.pos.z) / Math.max(0.1, ball.vel.z);
+}
 
-  // Batter updates and checks for contact
-  const batFace = batter.update(1/60, ball.pos, idealContactTime);
+function checkContact(dt) {
+  batter.update(dt, ball.pos, idealContactTime());
+  resolveContact();
+}
 
-  if (batter.state === BatterState.CONTACT && batter.contactResolved) {
-    batter.contactResolved = false;
+function resolveContact() {
+  const batFace = batter.takeContact();
+  if (batFace) {
     // Swing but way off the ball -> miss (ball carries on to the keeper)
     if (batFace.quality === 'miss') {
       if (!State.missAnnounced) {
@@ -696,7 +707,7 @@ function checkContact() {
     }
 
     // Calculate ball exit velocity
-    const exitVel = calculateExitVelocity(batFace, ball.vel);
+    const exitVel = exitVelocity(batFace, ball.vel);
     ball.vel = exitVel;
     ball.bouncedSinceHit = false;
 
@@ -727,44 +738,6 @@ function checkContact() {
       fieldersTargetBall();
     });
   }
-}
-
-function calculateExitVelocity(batFace, incomingVel) {
-  const power = batFace.power;
-  const quality = batFace.quality;
-  const normal = batFace.normal;
-  
-  // Base exit speed
-  let speed = CFG.MAX_EXIT * power;
-  
-  // Quality multiplier
-  const qualityMult = { sweet: 1.0, good: 0.85, ok: 0.65, poor: 0.4, edge: 0.3, miss: 0 }[quality] || 0;
-  speed *= qualityMult;
-  
-  // Direction: reflect incoming + bat normal
-  const incomingSpeed = Math.hypot(incomingVel.x, incomingVel.y, incomingVel.z);
-  const reflected = {
-    x: -incomingVel.x * 0.3 + normal.x * speed,
-    y: Math.max(2, -incomingVel.y * 0.2 + normal.y * speed),
-    z: -incomingVel.z * 0.3 + normal.z * speed,
-  };
-  
-  // Edge goes behind
-  if (quality === 'edge') {
-    reflected.x *= -0.5;
-    reflected.z *= 0.3;
-  }
-  
-  // Early/late adjustment
-  const timingRad = batFace.timingError / 1000 * 0.8;
-  const cosT = Math.cos(timingRad);
-  const sinT = Math.sin(timingRad);
-  const rx = reflected.x * cosT - reflected.z * sinT;
-  const rz = reflected.x * sinT + reflected.z * cosT;
-  reflected.x = rx;
-  reflected.z = rz;
-  
-  return reflected;
 }
 
 // Practice mode: determine if shot choice was correct for the delivery
@@ -1046,10 +1019,9 @@ function updateUI() {
     const y = (-vec.y * 0.5 + 0.5) * rect.height;
 
     // Shrink as ball approaches contact zone
-    const idealContactTime = State.ballStartTime + (CFG.contactZ - CFG.deliverZ) / Math.max(0.1, Math.abs(ball.vel.z));
-    const now = performance.now() / 1000;
-    const timeToContact = Math.max(0, idealContactTime - now);
-    const totalFlight = Math.max(0.01, idealContactTime - State.ballStartTime);
+    const contactAt = idealContactTime();
+    const timeToContact = Math.max(0, contactAt - performance.now() / 1000);
+    const totalFlight = Math.max(0.01, contactAt - State.ballStartTime);
     const progress = 1 - timeToContact / totalFlight; // 0 = release, 1 = contact
 
     // Ring shrinks from 2.9x to 0.34x ball radius as it approaches contact
@@ -1178,13 +1150,11 @@ function addTrailPoint(pos) {
 function animate(time) {
   requestAnimationFrame(animate);
   
-  const dt = hitStopTimer > 0 ? 0 : Math.min((time - lastTime) / 1000, 1/30);
+  // The hit pause freezes the game (dt = 0), so it must count down in real time.
+  const realDt = Math.min((time - lastTime) / 1000, 1/30);
+  const dt = hitStopTimer > 0 ? 0 : realDt;
+  hitStopTimer = Math.max(0, hitStopTimer - realDt);
   lastTime = time;
-  
-  if (hitStopTimer > 0) {
-    hitStopTimer -= dt;
-    if (hitStopTimer <= 0) hitStopTimer = 0;
-  }
   
   if (State.phase === 'replay') {
     updateReplay(dt);
@@ -1199,8 +1169,9 @@ function animate(time) {
     // Bowler
     const handPos = bowler.update(dt, performance.now() / 1000 - State.ballStartTime);
     
-    // Release ball
-    if (bowler.state === BowlerState.RELEASE && bowler.t < dt * 2) {
+    // Release ball, once per delivery. The bowler's animation loops, so without the
+    // phase check a second ball came out while a long hit was still being chased.
+    if (State.phase === Phases.RUNUP && bowler.state === BowlerState.RELEASE && bowler.t > 0) {
       releaseBall();
     }
     
@@ -1211,7 +1182,9 @@ function animate(time) {
     
     // Contact check
     if (State.phase === Phases.FLIGHT) {
-      checkContact();
+      checkContact(dt);
+    } else if (State.phase === Phases.CONTACT) {
+      batter.update(dt); // follow-through
     }
     
     // Batter visual
