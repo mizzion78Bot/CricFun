@@ -232,7 +232,7 @@ export class CameraSystem {
 
   // Project a 3D point to screen coordinates (for grille path checking)
   projectToScreen(point, width, height) {
-    const vector = new THREE.Vector3(point.x, point.y, point.z);
+    const vector = this.camera.position.clone().set(point.x, point.y, point.z);
     vector.project(this.camera);
     return {
       x: (vector.x * 0.5 + 0.5) * width,

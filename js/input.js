@@ -185,6 +185,7 @@ export class InputManager {
   }
 
   onKeyDown(e) {
+    if (!this.enabled) return;
     if (e.code in this.keys) {
       this.keys[e.code] = true;
       this.updateKeyboardDirection();
@@ -207,6 +208,7 @@ export class InputManager {
   }
 
   onKeyUp(e) {
+    if (!this.enabled) return;
     if (e.code in this.keys) {
       this.keys[e.code] = false;
       this.updateKeyboardDirection();

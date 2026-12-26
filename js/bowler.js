@@ -344,8 +344,6 @@ export class Bowler {
     const handLen = 0.18;
 
     // Shoulder rotation
-    const sy = Math.sin(this.joints.shoulderR.y);
-    const cy = Math.cos(this.joints.shoulderR.y);
     const sx = Math.sin(this.joints.shoulderR.x);
     const cx = Math.cos(this.joints.shoulderR.x);
     const sz = Math.sin(this.joints.shoulderR.z);

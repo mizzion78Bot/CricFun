@@ -12,7 +12,7 @@
 
 ## Milestones
 1. Dependable game — implemented; full checks passed (84 unit, 29 browser). Real phone check pending. Completed: reproduce defects; unified fixed clock, pause/settings/practice, swept stumps, seeds, replay/zoom/visual effects; phone browser regressions.
-2. Real batter — implemented first pass, awaiting owner phone feel feedback. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
+2. Real batter — REOPENED: owner tried the phone build and found the entire UX robotic. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
 3. Fair contest — mechanics implemented and checked; balance targets remain open. Completed: delivery checks, swing/spin, fielding, 500-match balance simulations.
 4. Bowling/full match — connected and full browser checks passed; AI balance still open. Completed: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — implemented, reviewed at all three sizes; real phone remains untested. Completed: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
@@ -74,3 +74,9 @@
 - Fixed practice entered after bowling: restore batting input, sight screen, camera/body kit and hide bowling controls.
 - The new practice-after-bowling browser case exposed a harness assumption that balls always incremented the match counter. Practice uses its own counter; `playBall` now observes both counters, preserving all hit/phase/error assertions. Initial failed run was stopped, harness corrected, focused checks and full suite re-run.
 - Full checks: **121 unit tests, 40 browser tests passed**. Latest balance: beginner **179/500 (35.8%)**, good **412/500 (82.4%)**. Defence uses the same release accuracy grades and shared 24-run AI reference: **291/500 defended (58.2%), 27 ties** for total 20 / 80 ms release spread. These are models, not observed human win rates; good-player/defence figures are still somewhat generous.
+
+
+## Owner phone feedback and revised priority
+- Owner tried the LAN phone build and described the UX as very robotic; confirmed this applies to all of it (swing/body, camera, controls, pacing/screens). Batting/UX is **not accepted**, regardless of passing mechanical tests.
+- Release readiness checkpoint: local licensed three.js, offline worker/manifest, scene/screens/loop extraction, pure innings/practice rules, lint and adaptive rendering are implemented. **124 unit tests and lint passed**; focused phone checks for offline full match, 3D failure, mode switching, left-handed wide/replay, and pause in both innings passed (5 tests). Full final suite/docs/screenshots remain.
+- Priority returns to a whole play-loop UX pass: match-first menu, quiet in-play guidance, anticipatory body rhythm, accelerating contact/looser recovery, pitch-linked bowling cue, fuller result/innings presentation and less synthetic sounds. Re-test and ask the owner to judge the revised build; do not claim feel is finished without that review.

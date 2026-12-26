@@ -7,9 +7,15 @@
     "test:browser": "node --test tests/browser/full-match.mjs",
     "test:watch": "node --watch --test tests/**/*.test.js",
     "serve": "python3 -m http.server 8765",
-    "lint": "eslint js/"
+    "lint": "eslint js/ sw.js"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
     "playwright": "^1.44.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

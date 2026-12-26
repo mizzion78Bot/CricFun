@@ -16,6 +16,7 @@ export function loadProgress(storage){
  p.bestTotal=Math.max(p.bestTotal,count(Number(getSaved(storage,'cricfun3d_best'))));
  return p;
 }
+export function loadBest(storage){const n=Number(getSaved(storage,'cricfun3d_best'));return Number.isFinite(n)?Math.max(0,n):0;}
 export function saveProgress(storage,p){return saveValue(storage,'cricfun3d_progress',JSON.stringify(p));}
 export function dailySeed(date){let n=2166136261;for(const c of `CricFun:${date}`)n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return n;}
 export function dailyChase(date=new Date().toISOString().slice(0,10)){return {kind:'daily',title:`Daily · ${date} UTC`,date,seed:dailySeed(date),target:24,balls:12};}

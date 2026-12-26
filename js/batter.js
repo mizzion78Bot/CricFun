@@ -203,7 +203,6 @@ export class Batter {
     this.joints.spine.x = 0.1 - 0.2 * eased; // slight forward lean
 
     // Arms swing
-    const swingArc = Math.PI * 0.6 * this.swingPower;
     this.joints.shoulderL.x = -0.5 + 1.2 * eased;
     this.joints.shoulderL.y = -0.4 + 0.6 * this.swingDirection.y * eased * m;
     this.joints.shoulderR.x = -0.5 + 1.2 * eased;
@@ -372,7 +371,6 @@ export class Batter {
 
     const sh = side === 'L' ? this.joints.shoulderL : this.joints.shoulderR;
     const el = side === 'L' ? this.joints.elbowL : this.joints.elbowR;
-    const wr = side === 'L' ? this.joints.wristL : this.joints.wristR;
 
     // Upper arm
     const ux = -Math.sin(sh.x) * Math.cos(sh.z);

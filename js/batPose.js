@@ -27,7 +27,7 @@ export function solveElbow(shoulder,hand,pole,upper=0.44,fore=0.44) {
   return point(a.map((v,i)=>v+axis[i]*along+bend[i]*height));
 }
 
-export function batPose(batter,ball,contactZ=-1,options={}) {
+export function batPose(batter,ball,_contactZ=-1,options={}) {
   const m=batter.handedness==='left'?-1:1,t=batter.t;
   const shot=SHOT_POSES[batter.shotType]||SHOT_POSES.block;
   const stroke=batter.strokeAge ?? (batter.state==='downswing'?t:batter.state==='contact'?0.12:batter.state==='followthrough'?0.12+t:batter.state==='reset'?0.52+t:-1);

@@ -71,3 +71,19 @@ export class Match {
     };
   }
 }
+
+// Complete one legal ball (a wide adds a run but not a ball), independent of UI.
+export function advanceInnings(state, match) {
+  const balls=state.balls+(state.wide?0:1);
+  const finished=state.wkts>=state.maxWickets || balls>=state.maxBalls || state.runs>=state.target;
+  if(!finished)return {kind:'next',balls};
+  if(state.gameMode==='match') {
+    if(state.innings==='bat') {
+      match.endBattingInnings(state.runs,state.wkts);
+      return {kind:'break',balls,target:match.target};
+    }
+    match.endBowlingInnings(state.runs,state.wkts,state.maxBalls-balls);
+    return {kind:'match-result',balls,summary:match.resultSummary()};
+  }
+  return {kind:'chase-result',balls,won:state.runs>=state.target};
+}

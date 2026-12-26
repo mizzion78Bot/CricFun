@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json' };
 const FRAME_MS = 16;
 const MAX_FRAMES_PER_BALL = 1500; // 24 s of game time: far longer than any ball
 
@@ -291,12 +291,12 @@ describe('dependable phone game', () => {
   });
   it('pause and tap resume retain each phase and freeze its ball and timers', async () => {
     const g=await openGame();
-    for(const phase of ['guard','runup','flight','contact','chase','result','replay']) {
-      await g.page.evaluate(phase=>{
-        const x=window.__cricfun;x.State.phase=phase;
+    for(const innings of ['bat','bowl']) for(const phase of ['guard','runup','flight','contact','chase','fielding','result','replay','innings']) {
+      await g.page.evaluate(({phase,innings})=>{
+        const x=window.__cricfun;x.State.phase=phase;x.State.innings=innings;
         if(phase==='replay') x.State.replaySamples=[{x:0,y:1,z:-3},{x:0,y:1,z:-2},{x:0,y:1,z:-1},{x:0,y:1,z:0}];
         x.pauseGame();
-      },phase);
+      },{phase,innings});
       const before=await g.page.evaluate(()=>({pos:{...window.__cricfun.ball.pos},time:window.__cricfun.clock.now}));
       await g.page.clock.runFor(3000);
       assert.deepEqual(await g.page.evaluate(()=>({pos:{...window.__cricfun.ball.pos},time:window.__cricfun.clock.now})),before);
@@ -396,7 +396,7 @@ describe('player bowling and two innings on a phone',()=>{
     assert.deepEqual(g.errors,[]);await g.context.close();
   });
   for(const [name,batRuns,bowlRuns,title] of [['win',2,1,'YOU WIN!'],['loss',1,2,'YOU LOSE'],['tie',1,1,'MATCH TIED']]) {
-    it(`complete controlled 24-ball match displays a ${name}`,async()=>{
+    it(`complete controlled two-innings match displays a ${name}`,async()=>{
       const g=await openGame({mode:'match'});
       // Known scoring outcomes isolate innings accounting from random fielding.
       for(let n=0;n<12;n++){
@@ -458,5 +458,50 @@ describe('chases, daily play and saved progress on a phone',()=>{
   assert.equal(await g.page.evaluate(()=>window.__cricfun.progress.bestTotal),48);
   await g.page.evaluate(()=>window.__cricfun.State.gameMode='practice');await g.page.locator('#againBtn').tap();
   const ball=await playBall(g,UP);assert.ok(ball.hit);assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+});
+
+
+describe('release readiness on a phone',()=>{
+ it('switching mode from settings starts the selected game cleanly',async()=>{
+  const g=await openGame({start:false});await g.page.locator('#settingsBtn').tap();await g.page.locator('#modePractice').tap();await g.page.locator('#closeSettingsBtn').tap();
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.practice.active),true);assert.equal(await g.page.locator('#startScreen').isVisible(),false);
+  await g.page.locator('#settingsBtn').tap();await g.page.locator('#modeMatch').tap();await g.page.locator('#closeSettingsBtn').tap();
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.gameMode),'match');assert.equal((await look(g.page)).innings,'bat');assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('left-handed bowling handles a wide, replay, pause and the next ball',async()=>{
+  const g=await openGame({mode:'match',handedness:'left'});
+  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(60);});await g.page.clock.runFor(2050);await g.page.locator('#bowlBtn').tap();
+  const send=(type,points)=>g.touch.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+  await send('touchStart',[{x:195,y:520}]);await g.page.clock.runFor(1450);await send('touchEnd',[]);
+  // A deliberate wide fixture tests reach/call/accounting after a real release gesture.
+  await g.page.evaluate(()=>window.__cricfun.bowler.setDelivery({type:'stock',pace:30,line:1.4,length:-6}));
+  for(let i=0;i<300&&(await look(g.page)).phase!=='result';i++)await g.page.clock.runFor(16);
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.wide),true);assert.equal((await look(g.page)).runs,1);assert.equal((await look(g.page)).balls,0);
+  await g.page.clock.runFor(2050);assert.equal((await look(g.page)).phase,'guard');assert.equal((await look(g.page)).balls,0);
+  await send('touchStart',[{x:195,y:520}]);await g.page.clock.runFor(1450);await send('touchEnd',[]);await g.page.clock.runFor(400);
+  await g.page.evaluate(()=>window.__cricfun.onBoundary(4));await g.page.locator('#replayBtn').tap();
+  assert.equal((await look(g.page)).phase,'replay');await g.page.keyboard.press('Escape');await g.page.clock.runFor(1000);await g.page.locator('#resumeBtn').tap();assert.equal((await look(g.page)).phase,'replay');
+  await g.page.clock.runFor(5000);assert.equal((await look(g.page)).phase,'guard');assert.equal((await look(g.page)).balls,1);
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('a full two-innings match plays offline after one visit', {timeout:120000}, async()=>{
+  const g=await openGame({mode:'match',start:false});
+  await g.page.evaluate(async()=>{
+    await navigator.serviceWorker.ready;
+    if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+  });
+  await g.context.setOffline(true);await g.page.reload();await g.page.waitForFunction(()=>window.__cricfun,null,{polling:100});
+  await g.page.locator('#startBtn').tap();
+  while((await look(g.page)).phase!=='innings')await playBall(g,null);
+  await g.page.locator('#bowlBtn').tap();let deliveries=0;
+  while((await look(g.page)).phase!=='over'){assert.ok(deliveries++<30);await bowlBall(g);}
+  await g.page.locator('#againBtn').tap();assert.equal((await look(g.page)).innings,'bat');assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('keeps a clear message if the 3D library cannot load',async()=>{
+  const context=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true});const page=await context.newPage();
+  await context.route('**/vendor/three.module.min.js',route=>route.abort());await page.goto(baseUrl);
+  await page.waitForFunction(()=>document.getElementById('startBtn').textContent==='3D UNAVAILABLE');
+  assert.match(await page.locator('#loadStatus').textContent(),/could not load/);assert.equal(await page.locator('#startBtn').isDisabled(),true);await context.close();
  });
 });
