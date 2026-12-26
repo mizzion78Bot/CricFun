@@ -232,12 +232,13 @@ export class CameraSystem {
 
     // Clamp yaw (horizontal) - don't let ball go off screen
     if (horizDist > 0.001) {
-      const angle = Math.atan2(dx, dz);
+      // The pitch is along negative Z from the batter, not positive Z.
+      const angle = Math.atan2(dx, -dz);
       const maxAngle = this.fp.maxYaw;
       const clampedAngle = Math.max(-maxAngle, Math.min(maxAngle, angle));
       if (angle !== clampedAngle) {
         const newDx = Math.sin(clampedAngle) * horizDist;
-        const newDz = Math.cos(clampedAngle) * horizDist;
+        const newDz = -Math.cos(clampedAngle) * horizDist;
         look.x = eye.x + newDx;
         look.z = eye.z + newDz;
       }

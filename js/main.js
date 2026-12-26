@@ -266,6 +266,27 @@ ballMesh.castShadow = true;
 ballMesh.visible = false;
 scene.add(ballMesh);
 
+// The physical ball is only a few CSS pixels wide at the bowler's end.
+// Track its exact projected center with a high-contrast, screen-space cue.
+const deliveryCue = document.createElement('div');
+deliveryCue.id = 'deliveryCue';
+deliveryCue.hidden = true;
+deliveryCue.setAttribute('aria-hidden', 'true');
+deliveryCue.style.cssText = 'position:fixed;z-index:16;pointer-events:none;width:14px;height:14px;border-radius:50%;background:#ffde57;border:2px solid #19130c;box-shadow:0 0 0 1px white;transform:translate(-50%,-50%)';
+document.body.append(deliveryCue);
+const deliveryProjection = new THREE.Vector3();
+function updateDeliveryCue() {
+  deliveryCue.hidden = true;
+  if (State.phase !== Phases.FLIGHT || !ballMesh.visible) return;
+  camera.updateMatrixWorld();
+  const p = deliveryProjection.copy(ballMesh.position).project(camera);
+  if (!(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1)) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  deliveryCue.style.left = `${rect.left + (p.x + 1) * rect.width / 2}px`;
+  deliveryCue.style.top = `${rect.top + (1 - p.y) * rect.height / 2}px`;
+  deliveryCue.hidden = false;
+}
+
 // Ball trail (for sweet hits)
 const trailGeometry = new THREE.BufferGeometry();
 const trailPositions = new Float32Array(50 * 3);
@@ -1210,6 +1231,7 @@ function animate(time) {
   updateUI();
   
   // Render
+  updateDeliveryCue();
   renderer.render(scene, camera);
 }
 
