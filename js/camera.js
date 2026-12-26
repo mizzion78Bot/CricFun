@@ -1,6 +1,7 @@
 // camera.js - Camera system: first-person, classic, chase
 
 import { State } from './state.js';
+import { batPose } from './batPose.js';
 
 export const CameraMode = {
   FIRST: 'first',
@@ -93,6 +94,11 @@ export class CameraSystem {
   updateFirstPerson(dt, gameState, batter, bowler, ball) {
     const fp = this.fp;
     const eye = this.batterEye();
+    const pose = batPose(batter, ball.pos, -1, {reduceMotion:State.reduceMotion,seed:State.seed});
+    if(!State.reduceMotion && batter.contactQuality==='sweet' && batter.strokeAge>0.12 && batter.strokeAge<0.26) {
+      eye.y+=Math.sin((batter.strokeAge-0.12)/0.14*Math.PI*2)*0.012;
+    }
+    eye.x += pose.head.x; eye.y += pose.head.y; eye.z += pose.head.z;
     if (!State.reduceMotion) {
       fp.bobPhase += dt * 2;
       eye.y += Math.sin(fp.bobPhase) * fp.bobAmount;

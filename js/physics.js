@@ -53,6 +53,13 @@ export function stepBall(ball, dt) {
   // Bounce on pitch (y = 0)
   if (ball.pos.y <= ball.radius && ball.vel.y < 0) {
     ball.pos.y = ball.radius;
+    const rolling = !ball.bowled && Math.abs(ball.vel.y)<0.8;
+    if (rolling) {
+      ball.vel.y=0;
+      const resistance=Math.exp(-0.35*dt);
+      ball.vel.x*=resistance;ball.vel.z*=resistance;
+      ball.bouncedSinceHit=true;return;
+    }
     const friction = ball.bowled ? CFG.PITCH_FRICTION : CFG.FRICTION;
     ball.vel.y = -ball.vel.y * (ball.bowled ? CFG.PITCH_REST : CFG.REST);
     ball.vel.x *= friction;

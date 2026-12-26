@@ -63,6 +63,8 @@ export class Batter {
     this.batFaceAtContact = { x: 0, y: 0, z: -1 }; // where the ball goes; the bowler is at -z
     this.contactPending = false; // a graded swing is waiting for takeContact()
 
+    this.strokeAge = -1;
+    this.releaseAge = -1;
     this.releaseTime = 0;
     this.commitTime = 0;
   }
@@ -75,6 +77,8 @@ export class Batter {
     // Called when bowler releases ball
     this.state = BatterState.BACKLIFT;
     this.t = 0;
+    this.releaseAge = 0;
+    this.strokeAge = -1;
     this.releaseTime = releaseTime;
     this.swingDirection = { x: 0, y: 0 };
     this.swingPower = 1.0;
@@ -88,6 +92,7 @@ export class Batter {
     // Called when player commits (40px drag threshold)
     this.swingDirection = this.normalize(direction);
     this.swingPower = Math.max(0, Math.min(1.5, power));
+    this.strokeAge = 0;
     this.commitTime = commitTime;
     this.state = BatterState.DOWNSWING;
     this.t = 0;
@@ -120,6 +125,8 @@ export class Batter {
 
   update(dt, ballPos, idealContactTime) {
     this.t += dt;
+    if (this.strokeAge >= 0) this.strokeAge += dt;
+    if (this.releaseAge >= 0) this.releaseAge += dt;
 
     switch (this.state) {
       case BatterState.STANCE:
@@ -428,6 +435,7 @@ export class Batter {
   }
 
   reset() {
+    this.strokeAge = -1; this.releaseAge = -1;
     this.state = BatterState.STANCE;
     this.t = 0;
     this.swingDirection = { x: 0, y: 0 };

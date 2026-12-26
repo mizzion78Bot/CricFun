@@ -12,7 +12,7 @@
 
 ## Milestones
 1. Dependable game — implemented; full checks passed (84 unit, 29 browser). Real phone check pending. Completed: reproduce defects; unified fixed clock, pause/settings/practice, swept stumps, seeds, replay/zoom/visual effects; phone browser regressions.
-2. Real batter — pending: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
+2. Real batter — implemented first pass, awaiting owner phone feel feedback. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
 3. Fair contest — pending: delivery checks, swing/spin, fielding, 500-match balance simulations.
 4. Bowling/full match — pending: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — pending: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
@@ -30,3 +30,14 @@
 - Retain plain JS modules and three.js 0.161.0; no runtime dependencies/build step.
 - Use one fixed-step clock like a metronome: simulation ticks steadily while rendering follows the screen.
 - Real phone feel/performance cannot be inferred from phone-sized Chromium; owner testing remains required.
+
+
+## Batter milestone validation
+- Whole-body `batPose` drives head/camera, hands, elbows, bat, feet and weight; shared observer figure, shaped gloves, sleeves, pads and bat details.
+- Six distinct finishes and mirrored left-handed drive reviewed in eight-frame rendered strips in `docs/shots/`. Continuous phone motion still needs owner feedback.
+- 14 pose tests cover both hands, blade-middle error under 3 cm, head continuity and two-bone solver; existing 120 ms and timing windows retained.
+- Contact now uses shot suitability and a seeded roll, with edge direction/reasons. 7,200 seeded shot samples print timing/power/boundaries. A separate 200-roll check gives full-toss perfect lofts 103 sixes (51.5%); yorkers 0 (0%). Grounded shots can reach fours.
+- Auto timing help lasts six lifetime balls and fades after successes, reappearing after two misses; Always/Off settings are supported. Existing ring browser checks explicitly choose Always to continue validating ring geometry after this planned rule change.
+- 0.6 s batter-view hold, 0.06 s perfect freeze, <1.5 cm kick (disabled with Reduce Motion), short trail, bounce dust/shadow, bat taps and distinct contact sounds.
+- Full checks: **102 unit tests, 29 browser tests passed**. No real-phone performance measurement yet.
+- Local phone URL given to owner: `http://<this computer's local IP>:8765`; requested batter feel, reason clarity and motion comfort feedback asynchronously, continuing with contest/match work.

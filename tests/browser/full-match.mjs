@@ -39,7 +39,7 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always' } = {}) {
   const context = await browser.newContext({
     viewport, hasTouch: true, isMobile: true,
   });
@@ -48,7 +48,8 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
   page.on('pageerror', err => errors.push(String(err)));
   page.on('console', msg => { if (msg.type() === 'error' && !msg.text().includes('404')) errors.push(msg.text()); });
   await page.clock.install({ time: 0 });
-  await page.addInitScript(({hand, muted, fps}) => {
+  await page.addInitScript(({hand, muted, fps, timingAid}) => {
+    localStorage.setItem('cricfun3d_timingAid',timingAid);
     if (muted) localStorage.setItem('cricfun3d_muted', 'true');
     if (fps) window.requestAnimationFrame = fn => setTimeout(() => fn(performance.now()), 1000 / fps);
     localStorage.setItem('cricfun3d_handedness', hand);
@@ -56,7 +57,7 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
     for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       WebGL2RenderingContext.prototype[name] = () => {};
     }
-  }, {hand:handedness, muted, fps});
+  }, {hand:handedness, muted, fps, timingAid});
   await page.goto(baseUrl + '?seed=1');
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
   await page.clock.pauseAt(600_000); // later than any real page load

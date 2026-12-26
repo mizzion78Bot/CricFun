@@ -9,6 +9,8 @@ import { CameraSystem, CameraMode } from './camera.js';
 import { batPose } from './batPose.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
+import { ringOpacity,recordTiming } from './guidance.js';
+import { shapeContact } from './shotResult.js';
 import { GameClock } from './clock.js';
 const clock = new GameClock();
 
@@ -285,6 +287,9 @@ timingRing.setAttribute('aria-hidden', 'true');
 timingRing.style.cssText = 'position:fixed;z-index:9;pointer-events:none;border-radius:50%;border:4px solid white;transform:translate(-50%,-50%)';
 document.body.append(deliveryCue, timingRing);
 
+let teaching={faced:0,confident:0,misses:0};
+try { const saved=JSON.parse(localStorage.getItem('cricfun3d_teaching'));if(saved && ['faced','confident','misses'].every(k=>Number.isFinite(saved[k])&&saved[k]>=0))teaching=saved; } catch {}
+State.timingAid=localStorage.getItem('cricfun3d_timingAid')||'auto';
 const SWING_TIME = 0.12;   // s from swipe to bat on ball
 const SWIPE_TRAVEL = 0.03; // s for a finger to cover the 40px that starts the swing
 const deliveryProjection = new THREE.Vector3();
@@ -309,6 +314,9 @@ function updateDeliveryCue() {
 
   // Ring: only until the player swings
   if (State.phase !== Phases.FLIGHT || batter.state !== BatterState.BACKLIFT) return;
+  const opacity=ringOpacity(State.timingAid,teaching);
+  if(opacity===0)return;
+  timingRing.style.opacity=opacity;
   const toSwipe = timeToBat(ball) - SWING_TIME - SWIPE_TRAVEL;
   const size = Math.max(ballPx, 18) + 12 + 170 * Math.max(0, Math.min(1, toSwipe / 0.75));
   timingRing.style.left = left;
@@ -320,6 +328,10 @@ function updateDeliveryCue() {
   timingRing.hidden = false;
 }
 
+const ballShadow=new THREE.Mesh(new THREE.CircleGeometry(0.13,16),new THREE.MeshBasicMaterial({color:'#102414',transparent:true,opacity:0.32,depthWrite:false}));
+ballShadow.rotation.x=-Math.PI/2;scene.add(ballShadow);
+const bounceDust=new THREE.Mesh(new THREE.RingGeometry(0.08,0.18,16),new THREE.MeshBasicMaterial({color:'#ddbc85',transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+bounceDust.rotation.x=-Math.PI/2;scene.add(bounceDust);let bounceTime=-10;
 // Ball trail (for sweet hits)
 const trailGeometry = new THREE.BufferGeometry();
 const trailPositions = new Float32Array(50 * 3);
@@ -339,20 +351,51 @@ const blade = new THREE.Mesh(
   new THREE.BoxGeometry(0.108, 0.56, 0.045),
   new THREE.MeshStandardMaterial({ color: '#d9b877', roughness: 0.6 })
 );
-blade.position.y = -0.43;
+blade.position.y = -0.5;
 const handle = new THREE.Mesh(
   new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8),
   new THREE.MeshStandardMaterial({ color: '#22313f', roughness: 0.8 })
 );
 batMesh.add(blade, handle);
-[0.06, -0.06].forEach(y => {
-  const glove = new THREE.Mesh(
-    new THREE.SphereGeometry(0.055, 12, 10),
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 })
-  );
-  glove.position.y = y;
-  batMesh.add(glove);
+const gloveMat = new THREE.MeshStandardMaterial({color:'#f8f8ef',roughness:0.8});
+[0.055,-0.055].forEach(y => {
+  const glove = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.082,0.075,0.063),gloveMat);
+  glove.add(palm);
+  for(let i=0;i<4;i++) {
+    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.011,0.04,3,5),gloveMat);
+    finger.position.set(-0.032+i*0.021,-0.018,-0.035);glove.add(finger);
+  }
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.016,0.034,3,5),gloveMat);
+  thumb.rotation.z=0.9;thumb.position.set(0.046,-0.005,0.005);glove.add(thumb);
+  glove.position.y=y;batMesh.add(glove);
 });
+const sticker=new THREE.Mesh(new THREE.PlaneGeometry(0.082,0.21),new THREE.MeshStandardMaterial({color:'#15a96d',side:THREE.DoubleSide}));
+sticker.position.set(0,-0.35,0.024);batMesh.add(sticker);
+const spine=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.52,0.018),blade.material);
+spine.position.set(0,-0.5,-0.026);batMesh.add(spine);
+const armMat=new THREE.MeshStandardMaterial({color:'#bb8764',roughness:0.85});
+const sleeveMat=new THREE.MeshStandardMaterial({color:'#19a779',roughness:0.8});
+function limb(mat,radius) {
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,1,8),mat);
+  mesh.castShadow=true;batterGroup.add(mesh);return mesh;
+}
+const limbs={upperL:limb(sleeveMat,0.061),upperR:limb(sleeveMat,0.061),foreL:limb(armMat,0.043),foreR:limb(armMat,0.043)};
+const frontPad=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.56,0.12),gloveMat);
+const frontShoe=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.1,0.3),sleeveMat);
+const backShoe=frontShoe.clone();batterGroup.add(frontPad,frontShoe,backShoe);
+const observerBody=new THREE.Group();batterGroup.add(observerBody);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.18,0.47,5,10),sleeveMat);observerBody.add(torso);
+const batterHead=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),armMat);observerBody.add(batterHead);
+const batterHelmet=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,8,0,Math.PI*2,0,Math.PI*0.6),new THREE.MeshStandardMaterial({color:'#17364e'}));observerBody.add(batterHelmet);
+const backPad=frontPad.clone();batterGroup.add(backPad);
+const legs={front:limb(sleeveMat,0.085),back:limb(sleeveMat,0.085)};
+const limbAxis=new THREE.Vector3(0,1,0),limbDelta=new THREE.Vector3();
+function placeLimb(mesh,a,b) {
+  mesh.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
+  limbDelta.set(b.x-a.x,b.y-a.y,b.z-a.z);
+  mesh.scale.y=limbDelta.length();mesh.quaternion.setFromUnitVectors(limbAxis,limbDelta.normalize());
+}
 batMesh.traverse(o => { o.castShadow = true; });
 batterGroup.add(batMesh);
 
@@ -579,6 +622,8 @@ function nextBall() {
     showMessage(`Ball ${State.balls + 1}`, 800);
   }
 
+  after(0.16, () => audio.play('batThick', {gain:0.15}));
+  after(0.5, () => audio.play('batThick', {gain:0.15}));
   // Start bowler run-up after guard (game clock)
   after(0.8, () => {
     if (State.phase === Phases.GUARD) {
@@ -626,7 +671,12 @@ function releaseBall() {
 
 function updateBall(dt) {
   const before = { ...ball.pos };
+  const wasBounced=ball.bouncedSinceHit;
   stepBall(ball, dt);
+  if(!wasBounced && ball.bouncedSinceHit) {
+    audio.playBounce(ball.pos);bounceTime=clock.now;
+    bounceDust.position.set(ball.pos.x,0.025,ball.pos.z);
+  }
   if (State.hitInfo?.quality === 'sweet') addTrailPoint(ball.pos);
   placeBallMesh();
 
@@ -716,16 +766,18 @@ function resolveContact() {
 
     // Contact occurred!
     State.phase = Phases.CONTACT;
-    State.hitInfo = batFace;
+    const shaped = shapeContact(batFace,bowler.deliveryType,rng());
+    State.hitInfo = shaped;
+    State.lastReason = shaped.reason;
 
     // Calculate ball exit velocity
-    const exitVel = exitVelocity(batFace, ball.vel);
+    const exitVel = exitVelocity(shaped, ball.vel);
     ball.vel = exitVel;
     ball.bowled = false;
     ball.bouncedSinceHit = false;
 
     // Play sound
-    audio.playBatHit(batFace.quality, ball.pos);
+    audio.playBatHit(shaped.edge ? 'edge' : batFace.quality, ball.pos);
 
     // Hit stop
     if (batFace.quality === 'sweet') {
@@ -736,13 +788,14 @@ function resolveContact() {
 
     // Show timing feedback
     showTimingFeedback(batFace.timingError, batFace.quality);
+    feedbackEl.textContent = shaped.reason;
 
     // Haptics
     if (batFace.quality === 'sweet') vibrate(25);
     else if (batFace.quality === 'good') vibrate(12);
 
     // Camera to chase after follow-through (game clock)
-    after(0.4, () => {
+    after(0.6, () => {
       if (State.phase !== Phases.CONTACT) return;
       cameraSystem.setMode(CameraMode.CHASE);
       State.phase = Phases.CHASE;
@@ -877,7 +930,7 @@ function onBoundary(runs) {
     vibrate(25);
   }
   offerReplay();
-  afterOutcome(2.4);
+  afterOutcome(2);
 }
 
 function onBowled() {
@@ -892,7 +945,7 @@ function onBowled() {
   vibrate(30);
   resetStumps();
   offerReplay();
-  afterOutcome(2.4);
+  afterOutcome(2);
 }
 
 function onCaught() {
@@ -905,7 +958,7 @@ function onCaught() {
   umpireSignal('out');
   vibrate(30);
   offerReplay();
-  afterOutcome(2.4);
+  afterOutcome(2);
 }
 
 function onRuns(runs) {
@@ -915,7 +968,7 @@ function onRuns(runs) {
   logPracticeDecision(runs + ' run' + (runs > 1 ? 's' : ''));
   showMessage(runs === 1 ? '1 RUN' : runs + ' RUNS', 1200);
   audio.playCrowd('roar', 0.25);
-  afterOutcome(1.5);
+  afterOutcome(2);
 }
 
 function onDotBall(text) {
@@ -925,7 +978,7 @@ function onDotBall(text) {
   logPracticeDecision('dot');
   showMessage(text || 'DOT BALL', 1100);
   if (text) umpireSignal('dot');
-  afterOutcome(1.4);
+  afterOutcome(2);
 }
 
 function onBeaten() {
@@ -937,10 +990,12 @@ function onBeaten() {
   audio.play('batEdge', { gain: 0.25 }); // sharp tick-like "swish past" cue, quieter than an edge
   audio.playCrowd('groan', 0.3);
   vibrate(8);
-  afterOutcome(1.4);
+  afterOutcome(2);
 }
 
 function checkOver() {
+  recordTiming(teaching,State.hitInfo?.quality);
+  localStorage.setItem('cricfun3d_teaching',JSON.stringify(teaching));
   if (State.gameMode === 'practice') { startPracticeBall(); return; }
   State.balls++;
   State.deliveryIndex++;
@@ -1039,9 +1094,24 @@ function updateUI() {
 const BAT_DOWN = new THREE.Vector3(0, -1, 0);
 const batDir = new THREE.Vector3();
 function updateBatterVisual() {
-  const pose = batPose(batter, ball.pos, CFG.contactZ);
+  const pose = batPose(batter, ball.pos, CFG.contactZ, {reduceMotion:State.reduceMotion,seed:State.seed});
+  State.pose = pose;
   batMesh.position.copy(pose.hands);
   batMesh.quaternion.setFromUnitVectors(BAT_DOWN, batDir.copy(pose.dir));
+  batMesh.rotateY(pose.faceAngle);
+  placeLimb(limbs.upperL,pose.shoulderL,pose.elbowL);placeLimb(limbs.foreL,pose.elbowL,pose.handL);
+  placeLimb(limbs.upperR,pose.shoulderR,pose.elbowR);placeLimb(limbs.foreR,pose.elbowR,pose.handR);
+  frontShoe.position.copy(pose.frontFoot);backShoe.position.copy(pose.backFoot);
+  frontPad.position.set(pose.frontFoot.x,pose.frontFoot.y+0.34,pose.frontFoot.z-0.04);
+  frontPad.rotation.x=batter.shotType==='sweep'?-0.7*pose.weight:-0.12*pose.weight;
+  backPad.position.set(pose.backFoot.x,0.38,pose.backFoot.z-0.04);
+  const hip={x:pose.head.x,y:0.89+pose.head.y*0.5,z:0.18+pose.head.z*0.6};
+  placeLimb(legs.front,hip,{...pose.frontFoot,y:0.42});placeLimb(legs.back,hip,{...pose.backFoot,y:0.42});
+  torso.position.set(pose.head.x,1.22+pose.head.y,0.12+pose.head.z);
+  torso.rotation.x=-pose.head.z*0.8;
+  batterHead.position.set(-0.1+pose.head.x,1.72+pose.head.y,0.16+pose.head.z);
+  batterHelmet.position.copy(batterHead.position);batterHelmet.position.y+=0.045;
+  observerBody.visible=cameraSystem.mode!==CameraMode.FIRST;
 }
 
 function updateBowlerVisual() {
@@ -1096,7 +1166,7 @@ function updateBowlerVisual() {
 
 function fieldersTargetBall() {
   // Predict where the ball will next be playable, then send the nearest two fielders
-  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, bouncedSinceHit: ball.bouncedSinceHit };
+  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius:ball.radius, bouncedSinceHit: ball.bouncedSinceHit };
   let landing = { x: ball.pos.x, z: ball.pos.z };
   for (let step = 0; step < 360; step++) {
     stepBall(sim, 1 / 60);
@@ -1161,8 +1231,8 @@ function simulate(dt) {
     // Contact check
     if (State.phase === Phases.FLIGHT) {
       checkContact(dt);
-    } else if (State.phase === Phases.CONTACT) {
-      batter.update(dt); // follow-through
+    } else {
+      batter.update(dt); // follow-through, recovery and settling share the clock
     }
     
     // Batter visual
@@ -1189,12 +1259,26 @@ function animate(time) {
       previousBall.y + (ball.pos.y - previousBall.y) * clock.alpha,
       previousBall.z + (ball.pos.z - previousBall.z) * clock.alpha);
   }
+  ballShadow.visible=ballMesh.visible;
+  ballShadow.position.set(ball.pos.x,0.025,ball.pos.z);
+  const dustAge=(clock.now-bounceTime)/0.45;
+  bounceDust.material.opacity=Math.max(0,1-dustAge)*0.45;bounceDust.scale.setScalar(1+Math.max(0,dustAge)*2);
   updateUI();
+  const earlyFlight = State.phase === Phases.FLIGHT && timeToBat(ball)>0.15;
+  for (const part of [batMesh,...Object.values(limbs)]) {
+    part.visible=true;
+    if (earlyFlight) {
+      const bp=new THREE.Vector3().copy(ballMesh.position).project(camera);
+      const pp=part.position.clone().project(camera);
+      if(Math.abs(bp.x-pp.x)<0.24 && Math.abs(bp.y-pp.y)<0.32) part.visible=false;
+    }
+  }
   updateDeliveryCue();
   renderer.render(scene, camera);
 }
 
 // ===== EVENT HANDLERS =====
+canvas.addEventListener('pointerdown',()=>{if(State.phase===Phases.RESULT){clearTimers();checkOver();}});
 startBtn.addEventListener('click', () => {
   startScreen.classList.add('hidden');
   audio.init();
@@ -1279,6 +1363,9 @@ const muteToggle = document.getElementById('muteToggle');
 const modeChaseBtn = document.getElementById('modeChase');
 const modePracticeBtn = document.getElementById('modePractice');
 const practiceBtn = document.getElementById('practiceBtn');
+const timingAidSelect=document.getElementById('timingAid');
+timingAidSelect.value=State.timingAid;
+timingAidSelect.addEventListener('change',()=>{State.timingAid=timingAidSelect.value;localStorage.setItem('cricfun3d_timingAid',State.timingAid);});
 
 function toggleSettingsEl(el, on) {
   if (on) {
@@ -1457,4 +1544,5 @@ startBtn.textContent = 'PLAY';
 document.getElementById('loadStatus').textContent = 'Ready to play';
 
 // Expose for debugging
-window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame };
+window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame,
+  drawPose() {updateBatterVisual();renderer.render(scene,camera);}, renderer };

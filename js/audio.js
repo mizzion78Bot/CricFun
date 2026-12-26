@@ -61,6 +61,7 @@ export class AudioEngine {
     // Bat sounds - three distinct types
     this.buffers.batSweet = this.generateBatSound('sweet'); // crisp crack
     this.buffers.batThick = this.generateBatSound('thick'); // dull thud
+    this.buffers.batToe = this.generateBatSound('toe');
     this.buffers.batEdge = this.generateBatSound('edge'); // sharp tick
     
     // Stumps hit
@@ -144,6 +145,8 @@ export class AudioEngine {
         env = Math.exp(-t * 40);
         freq = 180 * Math.exp(-t * 30) + 80;
         data[i] = Math.sin(2 * Math.PI * freq * t) * env * 0.6;
+      } else if(type === 'toe') {
+        data[i]=(Math.sin(2*Math.PI*320*t)*0.35+(Math.random()*2-1)*0.15)*Math.exp(-t*95);
       } else { // edge
         // Sharp tick
         env = Math.exp(-t * 200);
@@ -285,8 +288,8 @@ export class AudioEngine {
     const pan = Math.max(-1, Math.min(1, pos.x / 30));
     const sounds = {
       sweet: { buffer: 'batSweet', gain: 0.8 },
-      good: { buffer: 'batSweet', gain: 0.6 },
-      ok: { buffer: 'batThick', gain: 0.5 },
+      good: { buffer: 'batThick', gain: 0.6 },
+      ok: { buffer: 'batToe', gain: 0.5 },
       poor: { buffer: 'batThick', gain: 0.4 },
       edge: { buffer: 'batEdge', gain: 0.7 },
     };
