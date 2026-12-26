@@ -32,7 +32,7 @@ export function decideSwing(delivery, difficulty, rng, pressure = 0) {
     yorker: 45, bouncer: 35,
   }[type] ?? 0;
   const surprise = (paceChanged ? 20 : 0) - Math.min(repeats, 3) * 18; // it learns a repeated ball
-  const spreadMs = Math.max(25, 105 - difficulty * 45 + deliveryDifficulty + surprise + (speed - 28) * 2);
+  const spreadMs = Math.max(25, 95 - difficulty * 45 + deliveryDifficulty + surprise + (speed - 28) * 2);
   // Box-Muller: a bell-shaped error instead of uniform noise.
   const u1 = Math.max(1e-6, rng());
   const u2 = rng();

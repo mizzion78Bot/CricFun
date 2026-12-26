@@ -14,7 +14,7 @@
 1. Dependable game — implemented; full checks passed (84 unit, 29 browser). Real phone check pending. Completed: reproduce defects; unified fixed clock, pause/settings/practice, swept stumps, seeds, replay/zoom/visual effects; phone browser regressions.
 2. Real batter — implemented first pass, awaiting owner phone feel feedback. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
 3. Fair contest — mechanics implemented and checked; balance targets remain open. Completed: delivery checks, swing/spin, fielding, 500-match balance simulations.
-4. Bowling/full match — pending: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
+4. Bowling/full match — connected and full browser checks passed; AI balance still open. Completed: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — pending: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
 6. Return play — pending: 20 chases, daily, stats, robust saves and tests.
 7. Release readiness — pending: local licensed three.js, offline cache, module split, lint, docs, performance settings.
@@ -48,3 +48,12 @@
 - Replaced ring with a named ten-person field including keeper, visible gaps, two chasers, ground pickup/throw and catches. Pure field movement/catch/run logic shared with a headless simulation.
 - Modest bounded timing help after misses; difficulty rises within the innings. Between-match progression will connect to saved wins in milestone 6.
 - Full mechanics checks: **113 unit tests and 29 phone-browser tests passed**. New contest model adds 500 matches each: beginner (110 ms Gaussian error) **303/500, 60.6%**; good (50 ms) **445/500, 89.0%**. Same mixed ground/loft strategy, moderate ground power; model ignores psychological effects. These exceed targets (~33% / ~75%); tuning is still open, not claimed complete.
+
+
+## Two-innings milestone
+- Full match is default: bat up to 12 balls / 3 wickets without a target, innings-break screen, then defend runs + 1 while bowling up to 12 legal balls / 3 wickets. Quick 24-off-12 chase remains separate.
+- Connected hold/run-up, drag target, timed release and three paces; computer decisions feed the same Batter/pose/flight/fielding code. Bowling camera hides sight screen and player batting input. Score/result/restart handle both innings.
+- Browser exposed and fixed one integration error: passing an RNG result instead of the RNG function to `planDelivery` stalled a held run-up. Natural-play regression now completes both innings and restarts.
+- Browser includes controlled legal scoring outcomes for win/loss/tie accounting and a natural touch-driven two-innings match; controlled result cases isolate accounting from random fielding, not substitutes for natural play.
+- Full checks: **117 unit tests, 34 browser tests passed**, zero failures. Inspected real rendered bowling ready/gather/flight screenshots; bottom messages overlap controls and will be fixed in layout milestone.
+- Removed free runs for blocks/pickups too close to run. Latest 500-match batting rates: **37.2% / 82.2%**. Latest 500-innings defence model: **327/500 defended (65.4%), 25 ties**, total 20, release error 80 ms. AI tuning remains above the desired ~50% defence target.

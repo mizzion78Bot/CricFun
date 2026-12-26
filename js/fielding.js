@@ -15,4 +15,4 @@ export function nearestFielders(fielders,target,count=2) {
 export function playableCatch(fielder,ball) {
   return !ball.bouncedSinceHit && ball.vel.y<0 && ball.pos.y>0.2 && ball.pos.y<2.4 && Math.hypot(fielder.x-ball.pos.x,fielder.z-ball.pos.z)<1.2;
 }
-export function runningScore(distance,seconds=7) { return Math.max(1,Math.min(3,Math.floor(Math.min(distance/16,seconds/1.8)))); }
+export function runningScore(distance,seconds=7) { return distance<12 || seconds<1.8 ? 0 : Math.max(1,Math.min(3,Math.floor(Math.min(distance/20,seconds/2)))); }

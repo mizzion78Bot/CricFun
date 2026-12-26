@@ -20,7 +20,7 @@ export function shapeContact(face,delivery,roll) {
     const flat=Math.hypot(normal.x,normal.z)||1;
     normal={x:normal.x/flat*Math.cos(elevation),y:Math.sin(elevation),z:normal.z/flat*Math.cos(elevation)};
   }
-  if(face.shotType!=='loft' && face.quality==='sweet') power*=1.2;
+  if(face.shotType!=='loft' && face.quality==='sweet') power*=1.1;
   if(face.shotType==='block') power=Math.min(power,0.22);
   if(face.quality==='good')power*=0.82;
   if(mistimed && big && face.shotType!=='block') {power*=0.55;normal.y=Math.max(normal.y,0.8);if(roll<0.65){normal.z=0.8;normal.x*=0.25;}}

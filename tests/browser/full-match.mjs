@@ -39,7 +39,7 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always' } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always', mode = 'chase' } = {}) {
   const context = await browser.newContext({
     viewport, hasTouch: true, isMobile: true,
   });
@@ -62,6 +62,7 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
   await page.clock.pauseAt(600_000); // later than any real page load
   const touch = await context.newCDPSession(page);
+  await page.evaluate(mode=>{window.__cricfun.State.gameMode=mode;},mode);
   if (start) await page.locator('#startBtn').click();
   return { context, page, touch, errors };
 }
@@ -69,7 +70,7 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
 const look = page => page.evaluate(() => {
   const { State, ball, batter } = window.__cricfun;
   return {
-    phase: State.phase, balls: State.balls, runs: State.runs, wkts: State.wkts,
+    phase: State.phase, innings:State.innings, balls: State.balls, runs: State.runs, wkts: State.wkts,
     pos: { ...ball.pos }, vel: { ...ball.vel },
     quality: State.hitInfo?.quality ?? null, shot: batter.shotType,
     message: document.getElementById('msg').textContent,
@@ -339,4 +340,73 @@ describe('dependable phone game', () => {
     }
     assert.deepEqual(results[0],results[1]);assert.deepEqual(results[1],results[2]);
   });
+});
+
+
+async function bowlBall(game,{dx=0,dy=0,hold=1450}={}) {
+  const {page,touch}=game;
+  assert.equal((await look(page)).phase,'guard');
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:520}]});
+  await page.clock.runFor(hold);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:195+dx,y:520+dy}]});
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  return playBall(game,null);
+}
+describe('player bowling and two innings on a phone',()=>{
+  it('bats, changes ends, bowls real deliveries and starts another match cleanly',async()=>{
+    const g=await openGame({mode:'match'});
+    let deliveries=0;
+    while((await look(g.page)).phase!=='innings'){
+      assert.ok(deliveries++<12);await playBall(g,UP);
+    }
+    assert.equal(await g.page.locator('#inningsOverlay').isVisible(),true);
+    const target=await g.page.evaluate(()=>window.__cricfun.match.target);
+    assert.equal(target,(await look(g.page)).runs+1);
+    await g.page.locator('#bowlBtn').tap();
+    assert.equal((await look(g.page)).innings,'bowl');
+    await g.page.clock.runFor(100);
+    assert.equal((await look(g.page)).view,'bowl');
+    deliveries=0;
+    while((await look(g.page)).phase!=='over'){
+      assert.ok(deliveries++<30,'too many bowling deliveries');
+      await bowlBall(g,{dy:deliveries%2?-60:20});
+    }
+    assert.match(await g.page.locator('#endTitle').textContent(),/WIN|LOSE|TIED/);
+    await g.page.locator('#againBtn').tap();
+    assert.equal((await look(g.page)).innings,'bat');assert.equal((await look(g.page)).runs,0);
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  it('a short touch cancels the run-up; pause and settings resume a held bowling run-up',async()=>{
+    const g=await openGame({mode:'match'});
+    await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(2);});
+    await g.page.clock.runFor(2100);await g.page.locator('#bowlBtn').tap();
+    await g.touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:520}]});
+    await g.page.clock.runFor(100);
+    await g.touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.equal((await look(g.page)).phase,'guard');assert.equal((await look(g.page)).balls,0);
+    await g.touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:520}]});
+    await g.page.clock.runFor(600);await g.page.keyboard.press('Escape');
+    await g.touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await g.page.clock.runFor(3000);await g.page.locator('#resumeBtn').tap();
+    assert.equal((await look(g.page)).phase,'runup');
+    await g.page.locator('#settingsBtn').tap();await g.page.locator('#closeSettingsBtn').tap();
+    assert.equal((await look(g.page)).phase,'runup');
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  for(const [name,batRuns,bowlRuns,title] of [['win',2,1,'YOU WIN!'],['loss',1,2,'YOU LOSE'],['tie',1,1,'MATCH TIED']]) {
+    it(`complete controlled 24-ball match displays a ${name}`,async()=>{
+      const g=await openGame({mode:'match'});
+      // Known scoring outcomes isolate innings accounting from random fielding.
+      for(let n=0;n<12;n++){
+        await g.page.evaluate(r=>window.__cricfun.onRuns(r),batRuns);await g.page.clock.runFor(2010);
+      }
+      assert.equal((await look(g.page)).phase,'innings');await g.page.locator('#bowlBtn').tap();
+      for(let n=0;n<12 && (await look(g.page)).phase!=='over';n++){
+        await g.page.evaluate(r=>window.__cricfun.onRuns(r),bowlRuns);await g.page.clock.runFor(2010);
+      }
+      assert.equal(await g.page.locator('#endTitle').textContent(),title);
+      await g.page.locator('#againBtn').tap();assert.equal((await look(g.page)).innings,'bat');
+      assert.equal((await look(g.page)).balls,0);assert.deepEqual(g.errors,[]);await g.context.close();
+    });
+  }
 });
