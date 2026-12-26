@@ -10,6 +10,9 @@ import { batPose } from './batPose.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
 import { ringOpacity,recordTiming } from './guidance.js';
+import { FIELD, nearestFielders, playableCatch, runningScore } from './fielding.js';
+import {movementFor,predictDelivery} from './delivery.js';
+import {timingHelp,difficultyFor} from './difficulty.js';
 import { shapeContact } from './shotResult.js';
 import { GameClock } from './clock.js';
 const clock = new GameClock();
@@ -450,26 +453,22 @@ const bowlerParts = createBowler();
 // ===== FIELDERS (simple) =====
 const fielderMeshes = [];
 function createFielders() {
-  const geo = new THREE.CapsuleGeometry(0.12, 1.6, 4, 8);
-  const mat = new THREE.MeshStandardMaterial({ color: '#4a90d9', roughness: 0.7 });
-  
-  // 9 fielders in a rough circle
-  for (let i = 0; i < 9; i++) {
-    const angle = (i / 9) * Math.PI * 2;
-    const r = 38 + (i % 3) * 8;
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(Math.cos(angle) * r, 0.8, Math.sin(angle) * r);
-    mesh.castShadow = true;
-    fielderMeshes.push({ mesh, home: { x: Math.cos(angle) * r, z: Math.sin(angle) * r }, targetPos: null });
-    scene.add(mesh);
+  const kit=new THREE.MeshStandardMaterial({color:'#ed8439',roughness:0.8});
+  const skin=new THREE.MeshStandardMaterial({color:'#ba8966',roughness:0.8});
+  const dark=new THREE.MeshStandardMaterial({color:'#233c50',roughness:0.8});
+  for(const home of FIELD) {
+    const mesh=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.5,4,8),kit);body.position.y=1.15;mesh.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),skin);head.position.y=1.72;mesh.add(head);
+    const limbs=[];
+    for(const side of [-1,1]) {
+      const arm=new THREE.Group();arm.position.set(side*.24,1.4,0);
+      const a=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.48,3,6),kit);a.position.y=-.25;arm.add(a);mesh.add(arm);
+      const leg=new THREE.Group();leg.position.set(side*.11,.86,0);
+      const l=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.7,3,6),dark);l.position.y=-.35;leg.add(l);mesh.add(leg);limbs.push({arm,leg,side});
+    }
+    mesh.position.set(home.x,0,home.z);mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(mesh);
+    fielderMeshes.push({mesh,home:{...home},targetPos:null,limbs});
   }
-  // Wicket-keeper
-  const kGeo = new THREE.CapsuleGeometry(0.13, 1.5, 4, 8);
-  const kMesh = new THREE.Mesh(kGeo, new THREE.MeshStandardMaterial({ color: '#e0b84a', roughness: 0.7 }));
-  kMesh.position.set(0, 0.85, 3.4);
-  kMesh.castShadow = true;
-  fielderMeshes.push({ mesh: kMesh, home: { x: 0, z: 3.4 }, targetPos: null });
-  scene.add(kMesh);
 }
 createFielders();
 
@@ -590,6 +589,7 @@ function nextBall() {
   State.missAnnounced = false;
   restoreStumps();
   State.resetBall();
+  State.wide=false;
   State.trajectory = [];
   State.replaySamples = null;
   replayBtn.classList.add('hidden');
@@ -600,7 +600,8 @@ function nextBall() {
   trailIndex = 0;
 
   // Select delivery
-  bowler.selectDelivery(State.balls + 1, rng, State.gameMode === 'chase' ? State.stakesTier() : 0);
+  bowler.selectDelivery(State.balls + 1, rng, Math.max(State.gameMode === 'chase' ? State.stakesTier() : 0,Math.floor(difficultyFor({wins:0},State.balls)*3)));
+  batter.timingAssist=timingHelp(teaching.misses);
 
   // Reset bowler/batter
   bowler.reset();
@@ -653,6 +654,8 @@ function releaseBall() {
 
   ball.reset(handPos.x, handPos.y, handPos.z, vel.x, vel.y, vel.z);
   ball.bowled = true;
+  Object.assign(ball,movementFor(bowler.deliveryType));
+  State.deliveryWide=predictDelivery(handPos,vel,bowler.deliveryType).wide;
   ballMesh.position.set(handPos.x, handPos.y, handPos.z);
   ballMesh.visible = true;
 
@@ -698,6 +701,7 @@ function updateBall(dt) {
       resolveContact();
       if (State.phase !== Phases.FLIGHT) return;
     }
+    if(State.deliveryWide && ball.pos.z>0.1) {onWide();return;}
     // Stumps hit (bowled)
     if (hitsStumps(before, ball.pos, ball.radius)) {
       onBowled();
@@ -724,10 +728,14 @@ function updateBall(dt) {
   if (!ball.bouncedSinceHit && ball.vel.y < 0 && ball.pos.y < 2.4 && ball.pos.y > 0.2) {
     for (const f of fielderMeshes) {
       const d = Math.hypot(f.mesh.position.x - ball.pos.x, f.mesh.position.z - ball.pos.z);
-      if (d < 1.2) { onCaught(); return; }
+      if (playableCatch(f.mesh.position,ball)) { onCaught(); return; }
     }
   }
 
+  if(ball.bouncedSinceHit && ball.pos.y<0.2) {
+    const f=fielderMeshes.find(f=>Math.hypot(f.mesh.position.x-ball.pos.x,f.mesh.position.z-ball.pos.z)<1);
+    if(f){startThrow(f);return;}
+  }
   // Boundary
   if (isSix(ball)) { onBoundary(6); return; }
   if (isFour(ball)) { onBoundary(4); return; }
@@ -737,7 +745,7 @@ function updateBall(dt) {
   const grounded = ball.pos.y <= ball.radius + 0.08;
   if ((grounded && speed < 1.1) || clock.now - State.chaseStart > 7) {
     const dist = Math.hypot(ball.pos.x, ball.pos.z);
-    onRuns(dist < 26 ? 1 : dist < 46 ? 2 : 3);
+    onRuns(runningScore(dist,clock.now-State.chaseStart));
   }
 }
 
@@ -993,12 +1001,22 @@ function onBeaten() {
   afterOutcome(2);
 }
 
+function onWide() {
+  State.phase=Phases.RESULT;clearTimers();State.wide=true;State.addRuns(1);showMessage('WIDE · bowl again',1400);afterOutcome(2);
+}
+let fieldThrow=null;
+function startThrow(fielder) {
+  const distance=Math.hypot(ball.pos.x,ball.pos.z);
+  const runs=runningScore(distance,clock.now-State.chaseStart);
+  State.phase='fielding';fieldThrow={start:clock.now,from:{...ball.pos},fielder};
+  fielder.mesh.rotation.x=0.35;
+  after(0.8,()=>{fielder.mesh.rotation.x=0;fieldThrow=null;onRuns(runs);});
+}
 function checkOver() {
   recordTiming(teaching,State.hitInfo?.quality);
   localStorage.setItem('cricfun3d_teaching',JSON.stringify(teaching));
   if (State.gameMode === 'practice') { startPracticeBall(); return; }
-  State.balls++;
-  State.deliveryIndex++;
+  if(!State.wide) {State.balls++;State.deliveryIndex++;}
   if (State.isWin() || State.isOver()) {
     State.phase = Phases.OVER;
     const won = State.isWin();
@@ -1171,13 +1189,10 @@ function fieldersTargetBall() {
   for (let step = 0; step < 360; step++) {
     stepBall(sim, 1 / 60);
     landing = { x: sim.pos.x, z: sim.pos.z };
-    if (sim.pos.y <= 0.25 && sim.vel.y <= 0) break;
+    if (sim.bouncedSinceHit) break;
   }
-  const sorted = fielderMeshes.slice().sort((a, b) =>
-    Math.hypot(a.mesh.position.x - landing.x, a.mesh.position.z - landing.z) -
-    Math.hypot(b.mesh.position.x - landing.x, b.mesh.position.z - landing.z));
-  sorted[0].targetPos = { x: landing.x, z: landing.z };
-  if (sorted[1]) sorted[1].targetPos = { x: landing.x, z: landing.z };
+  const closest=nearestFielders(fielderMeshes.map(f=>f.mesh.position),landing);
+  closest.forEach(i=>{fielderMeshes[i].targetPos={...landing};});
 }
 
 function updateFielders(dt) {
@@ -1187,6 +1202,10 @@ function updateFielders(dt) {
     const dx = goal.x - f.mesh.position.x;
     const dz = goal.z - f.mesh.position.z;
     const d = Math.hypot(dx, dz);
+    for(const limb of f.limbs) {
+      const swing=d>0.3 ? Math.sin(clock.now*12)*0.65*limb.side : 0;
+      limb.leg.rotation.x=swing;limb.arm.rotation.x=-swing;
+    }
     if (d > 0.3) {
       const s = Math.min(d, speed * dt);
       f.mesh.position.x += (dx / d) * s;
@@ -1211,6 +1230,11 @@ const previousBall = { ...ball.pos };
 function simulate(dt) {
   Object.assign(previousBall, ball.pos);
   if (State.phase === 'replay') { updateReplay(dt); return; }
+  if(State.phase==='fielding' && fieldThrow) {
+    const t=Math.min(1,(clock.now-fieldThrow.start)/0.8);
+    ballMesh.position.set(fieldThrow.from.x*(1-t),fieldThrow.from.y*(1-t)+Math.sin(Math.PI*t)*2,fieldThrow.from.z*(1-t)+3.4*t);
+    fieldThrow.fielder.limbs.forEach(l=>{l.arm.rotation.x=-Math.PI*t;});return;
+  }
     // Bowler
     // Bowls once, then waits at the crease until the next ball
     if (bowler.state !== BowlerState.MARK || State.phase === Phases.GUARD || State.phase === Phases.RUNUP) {

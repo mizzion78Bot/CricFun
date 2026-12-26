@@ -29,10 +29,12 @@ export class Ball {
     this.vel.x = vx; this.vel.y = vy; this.vel.z = vz;
     this.bouncedSinceHit = false;
     this.bowled = false;
+    this.swing = 0; this.turn = 0; this.turned = false;
   }
 }
 
 export function stepBall(ball, dt) {
+  if (ball.bowled && !ball.bouncedSinceHit) ball.vel.x += (ball.swing || 0) * dt;
   // Gravity
   ball.vel.y -= CFG.g * dt;
   
@@ -64,6 +66,7 @@ export function stepBall(ball, dt) {
     ball.vel.y = -ball.vel.y * (ball.bowled ? CFG.PITCH_REST : CFG.REST);
     ball.vel.x *= friction;
     ball.vel.z *= friction;
+    if (ball.bowled && !ball.turned) {ball.vel.x+=(ball.turn||0);ball.turned=true;}
     ball.bouncedSinceHit = true;
   }
 }
@@ -72,7 +75,7 @@ export function stepBall(ball, dt) {
 // Negative once it has gone past.
 export function timeToBat(ball) {
   if (ball.pos.z >= CFG.contactZ) return (CFG.contactZ - ball.pos.z) / Math.max(0.1, ball.vel.z);
-  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius: ball.radius, bowled: ball.bowled };
+  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius: ball.radius, bowled: ball.bowled, swing:ball.swing,turn:ball.turn,turned:ball.turned };
   const dt = 1 / 60;
   for (let t = 0; t < 3; t += dt) {
     const z = sim.pos.z;

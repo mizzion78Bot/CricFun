@@ -224,7 +224,7 @@ export class Batter {
     // Calculate timing error
     const actualContactTime = this.commitTime + 0.12;
     this.timingError = (actualContactTime - idealContactTime) * 1000; // ms
-    this.contactQuality = gradeTiming(this.timingError);
+    this.contactQuality = gradeTiming(this.timingError / (1 + (this.timingAssist || 0)));
 
     // Early swings turn the body towards leg, late ones towards off
     this.joints.spine.z += this.timingError / 1000 * 0.5;

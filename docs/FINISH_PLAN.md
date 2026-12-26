@@ -13,7 +13,7 @@
 ## Milestones
 1. Dependable game — implemented; full checks passed (84 unit, 29 browser). Real phone check pending. Completed: reproduce defects; unified fixed clock, pause/settings/practice, swept stumps, seeds, replay/zoom/visual effects; phone browser regressions.
 2. Real batter — implemented first pass, awaiting owner phone feel feedback. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
-3. Fair contest — pending: delivery checks, swing/spin, fielding, 500-match balance simulations.
+3. Fair contest — mechanics implemented and checked; balance targets remain open. Completed: delivery checks, swing/spin, fielding, 500-match balance simulations.
 4. Bowling/full match — pending: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — pending: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
 6. Return play — pending: 20 chases, daily, stats, robust saves and tests.
@@ -41,3 +41,10 @@
 - 0.6 s batter-view hold, 0.06 s perfect freeze, <1.5 cm kick (disabled with Reduce Motion), short trail, bounce dust/shadow, bat taps and distinct contact sounds.
 - Full checks: **102 unit tests, 29 browser tests passed**. No real-phone performance measurement yet.
 - Local phone URL given to owner: `http://<this computer's local IP>:8765`; requested batter feel, reason clarity and motion comfort feedback asynchronously, continuing with contest/match work.
+
+
+## Contest milestone
+- Pure delivery prediction checks reach/wides, swing curves during flight, spin turns at the first bounce. All 10 built-in deliveries are tested from an above-head release.
+- Replaced ring with a named ten-person field including keeper, visible gaps, two chasers, ground pickup/throw and catches. Pure field movement/catch/run logic shared with a headless simulation.
+- Modest bounded timing help after misses; difficulty rises within the innings. Between-match progression will connect to saved wins in milestone 6.
+- Full mechanics checks: **113 unit tests and 29 phone-browser tests passed**. New contest model adds 500 matches each: beginner (110 ms Gaussian error) **303/500, 60.6%**; good (50 ms) **445/500, 89.0%**. Same mixed ground/loft strategy, moderate ground power; model ignores psychological effects. These exceed targets (~33% / ~75%); tuning is still open, not claimed complete.

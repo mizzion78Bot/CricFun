@@ -22,7 +22,8 @@ export function shapeContact(face,delivery,roll) {
   }
   if(face.shotType!=='loft' && face.quality==='sweet') power*=1.2;
   if(face.shotType==='block') power=Math.min(power,0.22);
-  if(mistimed && big && face.shotType!=='block') {power*=0.7;normal.y=Math.max(normal.y,0.45);}
+  if(face.quality==='good')power*=0.82;
+  if(mistimed && big && face.shotType!=='block') {power*=0.55;normal.y=Math.max(normal.y,0.8);if(roll<0.65){normal.z=0.8;normal.x*=0.25;}}
   if(edge) {normal={x:(face.timingError<0?-1:1)*0.65,y:0.25,z:0.72};power*=0.45;}
   const normalLength=Math.hypot(normal.x,normal.y,normal.z)||1;
   for(const axis of ['x','y','z']) normal[axis]/=normalLength;
