@@ -16,7 +16,7 @@
 3. Fair contest — mechanics implemented and checked; balance targets remain open. Completed: delivery checks, swing/spin, fielding, 500-match balance simulations.
 4. Bowling/full match — connected and full browser checks passed; AI balance still open. Completed: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — implemented, reviewed at all three sizes; real phone remains untested. Completed: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
-6. Return play — pure persistence/chase foundation tested; connecting screens. Remaining: 20 chases, daily, stats, robust saves and tests.
+6. Return play — implemented and full checks passed. Completed: 20 chases, daily, stats, robust saves and tests.
 7. Release readiness — pending: local licensed three.js, offline cache, module split, lint, docs, performance settings.
 
 ## Defects reproduced and fixes in progress
@@ -66,3 +66,11 @@
 - Full checks passed: **121 unit tests** (including the prepared pure progress foundation), **37 browser tests**. No real phone test or performance measurement yet.
 
 - Progress foundation: 20 escalating chases, stars/unlocking, UTC daily seed/share text, validated saves/stats; 4 pure tests passed.
+
+
+## Return-play milestone
+- Connected 20 short chases/stars/locks, same-date UTC daily, copyable text result, next goal/one-tap next chase, career wins/streaks/fours/sixes/longest carry/best total. Full-match best scores can exceed 29.
+- Saved settings remain compatible; progress validates damaged JSON/fields, storage helpers tolerate failures. Saved wins now feed gentle between-match difficulty.
+- Fixed practice entered after bowling: restore batting input, sight screen, camera/body kit and hide bowling controls.
+- The new practice-after-bowling browser case exposed a harness assumption that balls always incremented the match counter. Practice uses its own counter; `playBall` now observes both counters, preserving all hit/phase/error assertions. Initial failed run was stopped, harness corrected, focused checks and full suite re-run.
+- Full checks: **121 unit tests, 40 browser tests passed**. Latest balance: beginner **179/500 (35.8%)**, good **412/500 (82.4%)**. Defence uses the same release accuracy grades and shared 24-run AI reference: **291/500 defended (58.2%), 27 ties** for total 20 / 80 ms release spread. These are models, not observed human win rates; good-player/defence figures are still somewhat generous.

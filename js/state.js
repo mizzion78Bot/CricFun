@@ -1,11 +1,12 @@
 // state.js - Central game state (single source of truth)
+import {getSaved,saveValue} from './progress.js';
 
 export const State = {
   // Match state
   runs: 0,
   wkts: 0,
   balls: 0,
-  best: +(localStorage.getItem('cricfun3d_best') || 0),
+  best: Math.max(0,Number(getSaved(globalThis.localStorage,'cricfun3d_best'))||0),
   target: 24,
   maxBalls: 12,
   maxWickets: 3,
@@ -114,7 +115,7 @@ export const State = {
     this.runs += r;
     if (!this.isBowling() && this.runs > this.best) {
       this.best = this.runs;
-      localStorage.setItem('cricfun3d_best', this.best);
+      saveValue(globalThis.localStorage,'cricfun3d_best', this.best);
     }
   },
   

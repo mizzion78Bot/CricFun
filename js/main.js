@@ -9,6 +9,7 @@ import { CameraSystem, CameraMode } from './camera.js';
 import { batPose } from './batPose.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
+import {CHASES,loadProgress,saveProgress,dailyChase,finishProgress,shareDaily,getSaved,saveValue} from './progress.js';
 import { ringOpacity,recordTiming } from './guidance.js';
 import { FIELD, nearestFielders, playableCatch, runningScore } from './fielding.js';
 import {movementFor,predictDelivery} from './delivery.js';
@@ -16,9 +17,12 @@ import {timingHelp,difficultyFor} from './difficulty.js';
 import { shapeContact } from './shotResult.js';
 import {BowlerControl, RUNUP_TIME, MIN_HOLD_MS, targetOnPitch, planDelivery, PACES} from './bowlerControl.js';
 import {decideSwing} from './aiBatter.js';
-import {Match, aiDifficultyFromRuns} from './match.js';
+import {Match, aiDifficultyFromRuns, AI_PAR_TOTAL} from './match.js';
 import { GameClock } from './clock.js';
 const clock = new GameClock();
+const progress=loadProgress(localStorage);
+let lastResult=null,lastStars=0;
+State.challenge=null;
 
 // ===== RENDERER SETUP =====
 const canvas = document.getElementById('c');
@@ -302,8 +306,8 @@ timingRing.style.cssText = 'position:fixed;z-index:9;pointer-events:none;border-
 document.body.append(deliveryCue, timingRing);
 
 let teaching={faced:0,confident:0,misses:0};
-try { const saved=JSON.parse(localStorage.getItem('cricfun3d_teaching'));if(saved && ['faced','confident','misses'].every(k=>Number.isFinite(saved[k])&&saved[k]>=0))teaching=saved; } catch {}
-State.timingAid=localStorage.getItem('cricfun3d_timingAid')||'auto';
+try { const saved=JSON.parse(getSaved(localStorage,'cricfun3d_teaching'));if(saved && ['faced','confident','misses'].every(k=>Number.isFinite(saved[k])&&saved[k]>=0))teaching=saved; } catch {}
+State.timingAid=getSaved(localStorage,'cricfun3d_timingAid')||'auto';
 const SWING_TIME = 0.12;   // s from swipe to bat on ball
 const SWIPE_TRAVEL = 0.03; // s for a finger to cover the 40px that starts the swing
 const deliveryProjection = new THREE.Vector3();
@@ -583,13 +587,15 @@ function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } cat
 
 function startMatch() {
   State.resetMatch();
+  State.maxBalls=State.challenge?.balls||12;State.maxWickets=3;
+  if(State.challenge)State.target=State.challenge.target;
   match = new Match();previousDelivery=null;repeatCount=0;
   if(State.gameMode==='match') State.target=Infinity;
   bowlingControl.cancel();bowlingPointer=null;
   document.getElementById('inningsOverlay').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   const querySeed = new URLSearchParams(location.search).get('seed');
-  State.seed = querySeed !== null ? Number(querySeed) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
+  State.seed = querySeed !== null ? Number(querySeed) >>> 0 : State.challenge?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
   rngSeed = State.seed;
   clock.clear(); clock.freeze = 0; clock.accumulator = 0;
   lastTime = performance.now();
@@ -631,7 +637,7 @@ function nextBall() {
   trailIndex = 0;
 
   // Select delivery
-  bowler.selectDelivery(State.balls + 1, rng, Math.max(State.gameMode === 'chase' ? State.stakesTier() : 0,Math.floor(difficultyFor({wins:0},State.balls)*3)));
+  bowler.selectDelivery(State.balls + 1, rng, Math.max(State.gameMode === 'chase' ? State.stakesTier() : 0,Math.floor(difficultyFor(progress,State.balls)*3)));
   batter.timingAssist=timingHelp(teaching.misses);
 
   // Reset bowler/batter
@@ -702,7 +708,7 @@ function releaseBall() {
     const prediction=predictDelivery(handPos,vel,bowler.deliveryType);
     const paceChanged=previousDelivery && Math.abs(previousDelivery.pace-bowler.pace)>4;
     repeatCount=previousDelivery?.type===bowler.deliveryType?repeatCount+1:0;
-    const choice=decideSwing({deliveryType:bowler.deliveryType,line:prediction.at.x,onStumps:Math.abs(prediction.at.x)<0.15,repeats:repeatCount,paceChanged,speed:bowler.pace},aiDifficultyFromRuns(match.playerBatRuns,40),rng,Math.min(1,(State.target-State.runs)/(State.maxBalls-State.balls)/6));
+    const choice=decideSwing({deliveryType:bowler.deliveryType,line:prediction.at.x,onStumps:Math.abs(prediction.at.x)<0.15,repeats:repeatCount,paceChanged,speed:bowler.pace},aiDifficultyFromRuns(match.playerBatRuns,AI_PAR_TOTAL),rng,Math.min(1,(State.target-State.runs)/(State.maxBalls-State.balls)/6));
     previousDelivery={type:bowler.deliveryType,pace:bowler.pace};
     if(choice.swing && !prediction.wide) after(Math.max(0,prediction.time-0.12+choice.timingErrorMs/1000),()=>{
       if(State.phase===Phases.FLIGHT)batter.commitSwing(choice.direction,choice.power,clock.now);
@@ -820,6 +826,11 @@ function resolveContact() {
     const shaped = shapeContact(batFace,bowler.deliveryType,rng());
     State.hitInfo = shaped;
     State.lastReason = shaped.reason;
+    if(!State.isBowling() && State.gameMode!=='practice') {
+      const predicted=new Ball();Object.assign(predicted,{pos:{...ball.pos},vel:exitVelocity(shaped,ball.vel)});
+      for(let i=0;i<1800&&!predicted.bouncedSinceHit;i++)stepBall(predicted,1/120);
+      progress.longestHit=Math.max(progress.longestHit,Math.hypot(predicted.pos.x,predicted.pos.z));saveProgress(localStorage,progress);
+    }
 
     // Calculate ball exit velocity
     const exitVel = exitVelocity(shaped, ball.vel);
@@ -968,6 +979,10 @@ function onBoundary(runs) {
   State.phase = Phases.RESULT;
   clearTimers();
   State.addRuns(runs);
+  if(!State.isBowling() && State.gameMode!=='practice') {
+    if(runs===4)progress.fours++;if(runs===6)progress.sixes++;
+    saveProgress(localStorage,progress);
+  }
   logPracticeDecision(runs >= 4 ? 'boundary' : 'dot');
   if (runs === 6) {
     showMessage('SIX!', 1600);
@@ -1057,7 +1072,7 @@ function startThrow(fielder) {
 }
 function checkOver() {
   if(!State.isBowling()) recordTiming(teaching,State.hitInfo?.quality);
-  localStorage.setItem('cricfun3d_teaching',JSON.stringify(teaching));
+  saveValue(localStorage,'cricfun3d_teaching',JSON.stringify(teaching));
   if (State.gameMode === 'practice') { startPracticeBall(); return; }
   if(!State.wide) {State.balls++;State.deliveryIndex++;}
   if (State.isWin() || State.isOver()) {
@@ -1075,6 +1090,7 @@ function checkOver() {
       endTitle.textContent=summary.tied?'MATCH TIED':summary.won?'YOU WIN!':'YOU LOSE';
       endStats.innerHTML=`<div>You: ${summary.playerBatRuns}/${summary.playerBatWkts}</div><div>Computer: ${summary.aiBatRuns}/${summary.aiBatWkts}</div><div>${summary.margin}</div>`;
       document.getElementById('bowlingControls').classList.add('hidden');bowlingMarker.visible=false;
+      recordCompleted({won:summary.won,tied:summary.tied,runs:match.playerBatRuns,wickets:match.playerBatWkts,ballsUsed:12,maxBalls:12});
       endScreen.classList.remove('hidden');audio.playCrowd(summary.won?'roar':'groan',1);return;
     }
     const won = State.isWin();
@@ -1085,6 +1101,7 @@ function checkOver() {
       <div>Wickets: ${State.wkts} / ${State.maxWickets}</div>
       <div>Best: ${State.best}</div>
     `;
+    recordCompleted({won,runs:State.runs,wickets:State.wkts,ballsUsed:State.balls,maxBalls:State.maxBalls});
     endScreen.classList.remove('hidden');
     audio.playCrowd(won ? 'roar' : 'groan', 1);
   } else {
@@ -1371,6 +1388,41 @@ function animate(time) {
   renderer.render(scene, camera);
 }
 
+// ===== PROGRESS AND SHORT CHASES =====
+function updateNextGoal(text) {
+  const next=CHASES[Math.min(19,progress.unlocked)];
+  document.getElementById('nextGoal').textContent=text||`Next goal: ${next.target} off ${next.balls} · Chase ${next.id+1}`;
+  document.getElementById('shareBtn').classList.toggle('hidden',State.challenge?.kind!=='daily');
+}
+function recordCompleted(result) {
+  lastResult=result;lastStars=finishProgress(progress,result,State.challenge);saveProgress(localStorage,progress);
+  saveValue(localStorage,'cricfun3d_best',Math.max(progress.bestTotal,State.best));
+  updateNextGoal(State.challenge?`${'★'.repeat(lastStars)||'No stars yet'} · Next: Chase ${Math.min(20,progress.unlocked+1)}`:null);
+}
+function launchChallenge(challenge) {
+  State.challenge=challenge;State.gameMode='chase';
+  document.getElementById('challengesOverlay').classList.add('hidden');startMatch();
+}
+function showChallenges() {
+  const list=document.getElementById('challengeList');list.replaceChildren();
+  CHASES.forEach(c=>{
+    const button=document.createElement('button');button.className='challenge-card';button.disabled=c.id>progress.unlocked;
+    button.textContent=`${c.id+1}. ${c.target} off ${c.balls} ${button.disabled?'· Locked':'· '+('★'.repeat(progress.stars[c.id])||'☆☆☆')}`;
+    button.addEventListener('click',()=>launchChallenge({...c,kind:'campaign'}));list.appendChild(button);
+  });
+  document.getElementById('careerStats').textContent=`${progress.wins} wins · Streak ${progress.streak} · Best streak ${progress.bestStreak} · ${progress.fours} fours · ${progress.sixes} sixes · Longest ${progress.longestHit.toFixed(0)} m · Best total ${progress.bestTotal}`;
+  document.getElementById('challengesOverlay').classList.remove('hidden');
+}
+document.getElementById('challengesBtn').addEventListener('click',showChallenges);
+document.getElementById('closeChallenges').addEventListener('click',()=>document.getElementById('challengesOverlay').classList.add('hidden'));
+document.getElementById('dailyBtn').addEventListener('click',()=>launchChallenge(dailyChase()));
+document.getElementById('nextBtn').addEventListener('click',()=>launchChallenge({...CHASES[progress.unlocked],kind:'campaign'}));
+document.getElementById('shareBtn').addEventListener('click',async()=>{
+  if(!lastResult||State.challenge?.kind!=='daily')return;
+  const text=shareDaily(State.challenge,lastResult,lastStars);
+  try{await navigator.clipboard.writeText(text);document.getElementById('shareBtn').textContent='COPIED';}
+  catch{document.getElementById('nextGoal').textContent=text;}
+});
 // ===== PLAYER BOWLING =====
 const bowlingMarker=new THREE.Mesh(new THREE.RingGeometry(0.22,0.3,32),new THREE.MeshBasicMaterial({color:'#ffd166',side:THREE.DoubleSide,depthWrite:false}));
 bowlingMarker.rotation.x=-Math.PI/2;bowlingMarker.visible=false;scene.add(bowlingMarker);
@@ -1422,10 +1474,11 @@ for(const name of Object.keys(PACES))document.getElementById('pace-'+name).addEv
 document.getElementById('bowlBtn').addEventListener('click',()=>{
   document.getElementById('inningsOverlay').classList.add('hidden');State.startBowlingInnings(match.target);nextBall();
 });
-document.getElementById('quickBtn').addEventListener('click',()=>{State.gameMode='chase';startMatch();});
+document.getElementById('quickBtn').addEventListener('click',()=>{State.challenge=null;State.gameMode='chase';startMatch();});
 // ===== EVENT HANDLERS =====
 canvas.addEventListener('pointerdown',()=>{if(State.phase===Phases.RESULT){clearTimers();checkOver();}});
 startBtn.addEventListener('click', () => {
+  State.challenge=null;
   if(State.gameMode!=='practice' && State.gameMode!=='chase')State.gameMode='match';
   startScreen.classList.add('hidden');
   audio.init();
@@ -1487,17 +1540,17 @@ document.getElementById('resumeBtn').addEventListener('click', resumeGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
 // Settings from localStorage
-State.reduceMotion = localStorage.getItem('cricfun3d_reduceMotion') === 'true';
-State.helmetOn = localStorage.getItem('cricfun3d_helmet') !== 'false';
-const savedMuted = localStorage.getItem('cricfun3d_muted');
+State.reduceMotion = getSaved(localStorage,'cricfun3d_reduceMotion') === 'true';
+State.helmetOn = getSaved(localStorage,'cricfun3d_helmet') !== 'false';
+const savedMuted = getSaved(localStorage,'cricfun3d_muted');
 if (savedMuted === 'true') audio.setMuted(true);
 
-const savedView = localStorage.getItem('cricfun3d_view');
+const savedView = getSaved(localStorage,'cricfun3d_view');
 if (savedView === CameraMode.CLASSIC) playerView = savedView;
 showPlayerView();
 updateViewButton();
 
-const savedHandedness = localStorage.getItem('cricfun3d_handedness');
+const savedHandedness = getSaved(localStorage,'cricfun3d_handedness');
 if (savedHandedness) State.handedness = savedHandedness;
 
 // ===== SETTINGS UI =====
@@ -1516,7 +1569,7 @@ const modePracticeBtn = document.getElementById('modePractice');
 const practiceBtn = document.getElementById('practiceBtn');
 const timingAidSelect=document.getElementById('timingAid');
 timingAidSelect.value=State.timingAid;
-timingAidSelect.addEventListener('change',()=>{State.timingAid=timingAidSelect.value;localStorage.setItem('cricfun3d_timingAid',State.timingAid);});
+timingAidSelect.addEventListener('change',()=>{State.timingAid=timingAidSelect.value;saveValue(localStorage,'cricfun3d_timingAid',State.timingAid);});
 
 function toggleSettingsEl(el, on) {
   el.setAttribute('aria-checked',String(on));
@@ -1548,9 +1601,9 @@ closeSettingsBtn.addEventListener('click', (e) => {
   settingsOverlay.classList.add('hidden');
   resumeGame();
   // Save settings
-  localStorage.setItem('cricfun3d_handedness', State.handedness);
-  localStorage.setItem('cricfun3d_view', playerView);
-  localStorage.setItem('cricfun3d_muted', audio.muted);
+  saveValue(localStorage,'cricfun3d_handedness', State.handedness);
+  saveValue(localStorage,'cricfun3d_view', playerView);
+  saveValue(localStorage,'cricfun3d_muted', audio.muted);
   // Apply helmet
   cameraSystem.setHelmetVisible(State.helmetOn && cameraSystem.mode === CameraMode.FIRST);
   // Apply batter handedness
@@ -1563,7 +1616,7 @@ function makeToggleHandler(el, key, setter) {
     const on = !el.classList.contains('on');
     toggleSettingsEl(el, on);
     setter(on);
-    localStorage.setItem(key, on ? 'true' : 'false');
+    saveValue(localStorage,key, on ? 'true' : 'false');
   };
 }
 
@@ -1573,7 +1626,7 @@ handednessToggle.addEventListener('click', (e) => {
   toggleSettingsEl(handednessToggle, on);
   State.handedness = on ? 'left' : 'right';
   batter.setHandedness(State.handedness);
-  localStorage.setItem('cricfun3d_handedness', State.handedness);
+  saveValue(localStorage,'cricfun3d_handedness', State.handedness);
 });
 
 helmetToggle.addEventListener('click', makeToggleHandler(helmetToggle, 'cricfun3d_helmet', (on) => {
@@ -1614,6 +1667,7 @@ practiceBtn.addEventListener('click', (e) => {
 });
 
 function startPracticeMode() {
+  State.challenge=null;
   State.gameMode = 'practice';
   State.practice.active = true;
   State.practice.ballsCompleted = 0;
@@ -1624,6 +1678,8 @@ function startPracticeMode() {
 }
 
 function startPracticeBall() {
+  input.enabled=true;sightScreen.visible=true;document.body.classList.remove('bowling');
+  document.getElementById('bowlingControls').classList.add('hidden');sleeveMat.color.set('#19a779');bowlerParts.kit.color.set('#ed8439');
   if (State.practice.ballsCompleted >= State.practice.maxPracticeBalls) {
     endPracticeMode();
     return;
@@ -1678,6 +1734,7 @@ function endPracticeMode() {
 
 function showPracticeResults() {
   endTitle.textContent = 'PRACTICE COMPLETE';
+  updateNextGoal('Try the next chase');
   const correct = State.practice.decisionLog.filter(d => d.correct).length;
   const total = State.practice.decisionLog.length;
   const accuracy = total > 0 ? Math.round(correct / total * 100) : 0;
@@ -1700,5 +1757,5 @@ startBtn.textContent = 'PLAY FULL MATCH';
 document.getElementById('loadStatus').textContent = 'Ready to play';
 
 // Expose for debugging
-window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame, get match(){return match;}, bowlingControl,
+window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame, progress, get match(){return match;}, bowlingControl,
   drawPose() {updateBatterVisual();renderer.render(scene,camera);}, renderer };

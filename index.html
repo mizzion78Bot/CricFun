@@ -114,6 +114,25 @@
     #bowlRing{top:58%}
   }
   #settingsBtn{z-index:45}
+
+  .return-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .return-actions .mode-btn{font-size:11px;padding:8px 12px}
+  #challengeList{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,520px);overflow:auto;max-height:62vh;padding:4px}
+  .challenge-card{min-height:52px;background:#153e30;border:1px solid #337858;border-radius:10px;color:#e4ffed;padding:8px;font-weight:700}
+  .challenge-card:disabled{opacity:.4}
+  #careerStats{font-size:12px;max-width:480px;line-height:1.6;color:#bbdfcd}
+  #nextGoal{font-size:13px;color:#ffd166;max-width:330px;line-height:1.5}
+  #nextBtn,#shareBtn{margin:0;font-size:12px;padding:8px 18px}
+  @media(max-height:500px) and (min-width:600px){
+    .return-actions{grid-column:1;grid-row:4}
+    #startScreen .howto{grid-row:6}
+    #loadStatus{grid-row:5}
+    #endScreen #nextGoal{grid-column:1;grid-row:3}
+    #nextBtn{grid-column:1;grid-row:4}#shareBtn{grid-column:1;grid-row:5}
+    #challengesOverlay{grid-template-columns:1fr 2fr}
+    #challengeList{grid-column:2;grid-row:1 / 5;max-height:82vh;grid-template-columns:1fr 1fr}
+    #closeChallenges{grid-column:1}
+  }
 </style>
 </head>
 <body>
@@ -137,6 +156,7 @@
   <div id="loadStatus" role="status">Loading the 3D pitch…</div>
   <button class="btn" id="quickBtn">QUICK CHASE · 24 OFF 12</button>
   <button class="btn" id="practiceBtn" style="background:rgba(157,255,184,.15);border:1px solid rgba(157,255,184,.3);color:#c9ffdb;margin-top:8px">PRACTICE</button>
+<div class="return-actions"><button class="mode-btn" id="challengesBtn">20 CHASES & STATS</button><button class="mode-btn" id="dailyBtn">DAILY CHASE</button></div>
   <div class="howto">
     <div><b>WHEN</b> — a ring closes on the ball. Swipe as it turns gold.</div>
     <div><b>WHERE</b> — swipe towards where you want to hit it. Up = straight, right, left.</div>
@@ -148,7 +168,10 @@
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <h1 id="endTitle" style="font-size:26px;margin:6px 0">Innings Over</h1>
   <div id="endStats"></div>
+<div id="nextGoal"></div>
   <button class="btn" id="againBtn">PLAY AGAIN</button>
+  <button class="mode-btn" id="nextBtn">NEXT CHASE</button>
+  <button class="mode-btn hidden" id="shareBtn">COPY DAILY RESULT</button>
 </div>
 
 <button class="btn hidden" id="replayBtn">▶ REPLAY</button>
@@ -157,6 +180,7 @@
 
 <div class="overlay hidden" id="inningsOverlay"><h1>Your turn to bowl</h1><p id="inningsStats"></p><button class="btn" id="bowlBtn">DEFEND YOUR TOTAL</button></div>
 <div id="bowlingControls" class="hidden"><div id="bowlRing" hidden></div><div>Hold · Aim · Release on gold</div><div class="pace-buttons"><button id="pace-slow">Slow</button><button id="pace-medium" class="active">Medium</button><button id="pace-fast">Fast</button></div></div>
+<div class="overlay hidden" id="challengesOverlay"><h1>Short chases</h1><p id="careerStats"></p><div id="challengeList"></div><button class="btn" id="closeChallenges">BACK</button></div>
 <!-- Settings overlay -->
 <div class="overlay hidden" id="settingsOverlay">
   <div class="tag">SETTINGS</div>

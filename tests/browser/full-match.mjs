@@ -39,7 +39,7 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always', mode = 'chase' } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always', mode = 'chase', seed = 1, progressSave = null } = {}) {
   const context = await browser.newContext({
     viewport, hasTouch: true, isMobile: true,
   });
@@ -48,7 +48,8 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
   page.on('pageerror', err => errors.push(String(err)));
   page.on('console', msg => { if (msg.type() === 'error' && !msg.text().includes('404')) errors.push(msg.text()); });
   await page.clock.install({ time: 0 });
-  await page.addInitScript(({hand, muted, fps, timingAid}) => {
+  await page.addInitScript(({hand, muted, fps, timingAid, progressSave}) => {
+    if(progressSave!==null)localStorage.setItem('cricfun3d_progress',progressSave);
     localStorage.setItem('cricfun3d_timingAid',timingAid);
     if (muted) localStorage.setItem('cricfun3d_muted', 'true');
     if (fps) window.requestAnimationFrame = fn => setTimeout(() => fn(performance.now()), 1000 / fps);
@@ -57,8 +58,8 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
     for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       WebGL2RenderingContext.prototype[name] = () => {};
     }
-  }, {hand:handedness, muted, fps, timingAid});
-  await page.goto(baseUrl + '?seed=1');
+  }, {hand:handedness, muted, fps, timingAid, progressSave});
+  await page.goto(baseUrl + (seed===null?'':`?seed=${seed}`));
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
   await page.clock.pauseAt(600_000); // later than any real page load
   const touch = await context.newCDPSession(page);
@@ -70,7 +71,7 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
 const look = page => page.evaluate(() => {
   const { State, ball, batter } = window.__cricfun;
   return {
-    phase: State.phase, innings:State.innings, balls: State.balls, runs: State.runs, wkts: State.wkts,
+    phase: State.phase, innings:State.innings, practiceBalls:State.practice.ballsCompleted, balls: State.balls, runs: State.runs, wkts: State.wkts,
     pos: { ...ball.pos }, vel: { ...ball.vel },
     quality: State.hitInfo?.quality ?? null, shot: batter.shotType,
     message: document.getElementById('msg').textContent,
@@ -105,13 +106,14 @@ async function swipe({ page, touch }, dx, dy, frames) {
 // offsetMs is measured against where the ball really is, not the game's own estimate.
 async function playBall(game, shot) {
   const { page } = game;
-  const start = (await look(page)).balls;
+  const initial = await look(page);
+  const start = initial.balls;
   const seen = { phases: new Set(), hit: null, messages: new Set(), flight: [] };
   let swung = false;
   for (let frame = 0; frame < MAX_FRAMES_PER_BALL; frame++) {
     await page.clock.runFor(FRAME_MS);
     const now = await look(page);
-    if (now.balls !== start || now.phase === 'over') return { ...seen, end: now };
+    if (now.balls !== start || now.practiceBalls !== initial.practiceBalls || now.phase === 'over') return { ...seen, end: now };
     seen.phases.add(now.phase);
     if (now.phase === 'flight') seen.flight.push(now);
     seen.messages.add(now.message);
@@ -425,5 +427,36 @@ describe('phone layout and screens',()=>{
   await check('#settingsBtn');
   await g.page.keyboard.press('Escape');await check('#resumeBtn');await g.page.locator('#resumeBtn').tap();
   assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+});
+
+
+describe('chases, daily play and saved progress on a phone',()=>{
+ it('damaged saves load; a chase awards stars, unlocks the next and starts it in one tap',async()=>{
+  const g=await openGame({start:false,progressSave:'{damaged'});
+  await g.page.locator('#challengesBtn').tap();assert.equal(await g.page.locator('.challenge-card').count(),20);
+  assert.equal(await g.page.locator('.challenge-card').nth(1).isDisabled(),true);
+  await g.page.locator('.challenge-card').nth(0).tap();
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.target),6);
+  await g.page.evaluate(()=>window.__cricfun.onBoundary(6));await g.page.clock.runFor(2050);
+  assert.equal((await look(g.page)).phase,'over');
+  const p=await g.page.evaluate(()=>window.__cricfun.progress);assert.equal(p.stars[0],3);assert.equal(p.unlocked,1);assert.equal(p.sixes,1);
+  await g.page.locator('#nextBtn').tap();assert.equal(await g.page.evaluate(()=>window.__cricfun.State.challenge.id),1);
+  assert.equal((await look(g.page)).runs,0);assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('daily play uses its date seed and offers a text result to copy',async()=>{
+  const g=await openGame({start:false,seed:null});await g.page.locator('#dailyBtn').tap();
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.seed),await g.page.evaluate(()=>window.__cricfun.State.challenge.seed));
+  for(let n=0;n<4;n++){await g.page.evaluate(()=>window.__cricfun.onBoundary(6));await g.page.clock.runFor(2050);}
+  assert.equal((await look(g.page)).phase,'over');assert.equal(await g.page.locator('#shareBtn').isVisible(),true);
+  await g.page.locator('#shareBtn').tap();assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('a full-match total over 29 is saved, and practice after bowling accepts a swipe',async()=>{
+  const g=await openGame({mode:'match'});
+  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.runs=40;x.State.balls=11;x.onRuns(8);});await g.page.clock.runFor(2050);await g.page.locator('#bowlBtn').tap();
+  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(0);});await g.page.clock.runFor(2050);
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.progress.bestTotal),48);
+  await g.page.evaluate(()=>window.__cricfun.State.gameMode='practice');await g.page.locator('#againBtn').tap();
+  const ball=await playBall(g,UP);assert.ok(ball.hit);assert.deepEqual(g.errors,[]);await g.context.close();
  });
 });

@@ -3,6 +3,8 @@
 // AI batter difficulty scales with how many runs the player scored batting,
 // per the v2 design plan: a bigger total makes the AI chase more aggressive
 // and dangerous, a small total makes it nervous and error-prone.
+export const AI_PAR_TOTAL = 24;
+
 export function aiDifficultyFromRuns(runs, target) {
   if (!target || target <= 0) return 0.3;
   const ratio = runs / target;
