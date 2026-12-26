@@ -48,16 +48,16 @@ const scene = new THREE.Scene();
   c.width = 8; c.height = 256;
   const g = c.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 0, 256);
-  grd.addColorStop(0, '#08110d');
-  grd.addColorStop(0.45, '#10331f');
-  grd.addColorStop(0.72, '#1d5733');
-  grd.addColorStop(1, '#2a6b40');
+  grd.addColorStop(0, '#75bfe6');
+  grd.addColorStop(0.45, '#a1d9ee');
+  grd.addColorStop(0.72, '#c3e4ea');
+  grd.addColorStop(1, '#dfeddf');
   g.fillStyle = grd; g.fillRect(0, 0, 8, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   scene.background = t;
 })();
-scene.fog = new THREE.Fog('#2a6b40', 120, 330);
+scene.fog = new THREE.Fog('#dfeddf', 120, 330);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
@@ -130,7 +130,7 @@ function createCrease(z) {
   mesh.position.z = z;
   return mesh;
 }
-scene.add(createCrease(1.22)); // batting crease
+scene.add(createCrease(-1.22)); // batting crease
 scene.add(createCrease(-CFG.pitchLen + 1.22)); // bowling crease
 
 // Stumps
@@ -160,6 +160,7 @@ function createStumps(z) {
 
 const stumpsGroup = createStumps(0);
 scene.add(stumpsGroup);
+scene.add(createStumps(-CFG.pitchLen));
 
 // Boundary rope
 const rope = new THREE.Mesh(
@@ -173,12 +174,13 @@ scene.add(rope);
 // Sight screen — sized to frame the bowler, not blot out the whole horizon
 const sightScreen = new THREE.Mesh(
   new THREE.PlaneGeometry(9, 4.5),
-  new THREE.MeshStandardMaterial({ color: '#223326', side: THREE.DoubleSide })
+  new THREE.MeshStandardMaterial({ color: '#1d3543', side: THREE.DoubleSide })
 );
 sightScreen.position.set(0, 2.25, -CFG.pitchLen - 9);
 scene.add(sightScreen);
 
 // ===== STADIUM: stands, crowd, ad boards, floodlights =====
+let crowdMesh=null;const crowdRest=[];
 let umpire = null, umpireArmL = null, umpireArmR = null;
 (function createStadium() {
   // Ad boards just inside the rope
@@ -213,6 +215,7 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
   const crowdGeo = new THREE.BoxGeometry(0.55, 0.75, 0.5);
   const crowdMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, N);
+  crowdMesh=crowd;
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
   const palette = ['#e64c3c', '#3d7dd8', '#f2c94c', '#ffffff', '#2e8b57', '#e07a2e', '#9b59b6', '#2d2d2d'];
@@ -229,6 +232,7 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
     dummy.position.set(Math.cos(a) * r, 2.0 + tier * 2.0 + Math.random() * 1.2, Math.sin(a) * r);
     dummy.rotation.y = -a;
     dummy.updateMatrix();
+    crowdRest.push({x:dummy.position.x,y:dummy.position.y,z:dummy.position.z,rotation:dummy.rotation.y});
     crowd.setMatrixAt(i, dummy.matrix);
     crowd.setColorAt(i, col.set(palette[Math.floor(Math.random() * palette.length)]));
   }
@@ -256,6 +260,10 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
   body.position.y = 1.05; body.castShadow = true; umpire.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), umpMat);
   head.position.y = 1.68; umpire.add(head);
+  for(const side of [-1,1]) {
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.065,0.65,3,6),new THREE.MeshStandardMaterial({color:'#34414b'}));
+    leg.position.set(side*0.12,0.4,0);umpire.add(leg);
+  }
   const armGeo = new THREE.CapsuleGeometry(0.05, 0.5, 4, 6);
   const armL = new THREE.Mesh(armGeo, umpMat); armL.position.set(-0.3, 1.28, 0); armL.rotation.z = 0.25; umpire.add(armL);
   const armR = new THREE.Mesh(armGeo, umpMat); armR.position.set(0.3, 1.28, 0); armR.rotation.z = -0.25; umpire.add(armR);
@@ -269,7 +277,7 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.036, 16, 16),
   new THREE.MeshStandardMaterial({ 
-    color: '#e84d2a', 
+    color: '#fff5db', 
     roughness: 0.3, 
     metalness: 0.1 
   })
@@ -412,7 +420,7 @@ scene.add(batterGroup);
 const BOWLER_START_Z = -25, BOWLER_CREASE_Z = -19.2;
 const bowlerGroup = new THREE.Group();
 function createBowler() {
-  const kit = new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.7 });
+  const kit = new THREE.MeshStandardMaterial({ color: '#ed8439', roughness: 0.7 });
   const skin = new THREE.MeshStandardMaterial({ color: '#b9825a', roughness: 0.8 });
   const segment = (parent, x, y, len, radius, mat) => {
     const joint = new THREE.Group();
@@ -449,6 +457,7 @@ function createBowler() {
   parts.foreR.add(parts.hand);
   bowlerGroup.position.set(0, 0, BOWLER_START_Z);
   scene.add(bowlerGroup);
+  parts.kit=kit;
   return parts;
 }
 const bowlerParts = createBowler();
@@ -522,6 +531,7 @@ function onViewToggle() {
   updateViewButton();
 }
 
+const seam=new THREE.Mesh(new THREE.TorusGeometry(0.0365,0.0018,4,28),new THREE.MeshStandardMaterial({color:'#cc3d30'}));ballMesh.add(seam);
 const input = new InputManager(canvas, onSwingCommit, onViewToggle, onSwingRefine);
 
 // ===== UI ELEMENTS =====
@@ -610,9 +620,11 @@ function nextBall() {
   replayBtn.classList.add('hidden');
   State.phase = Phases.GUARD;
   input.enabled=!State.isBowling();
+  document.body.classList.toggle('bowling',State.isBowling());
   sightScreen.visible=!State.isBowling();
   document.getElementById('bowlingControls').classList.toggle('hidden',!State.isBowling());
   sleeveMat.color.set(State.isBowling()?'#ed8439':'#19a779');
+  bowlerParts.kit.color.set(State.isBowling()?'#19a779':'#ed8439');
   showPlayerView();
   ballMesh.visible = false;
   trailLine.geometry.setDrawRange(0, 0);
@@ -1178,6 +1190,7 @@ function updateBatterVisual() {
   batterHead.position.set(-0.1+pose.head.x,1.72+pose.head.y,0.16+pose.head.z);
   batterHelmet.position.copy(batterHead.position);batterHelmet.position.y+=0.045;
   observerBody.visible=cameraSystem.mode!==CameraMode.FIRST;
+  for(const part of [frontPad,backPad,frontShoe,backShoe,...Object.values(legs)])part.visible=cameraSystem.mode!==CameraMode.FIRST || pose.weight>0.58;
 }
 
 function updateBowlerVisual() {
@@ -1320,6 +1333,7 @@ function simulate(dt) {
     // Camera
     cameraSystem.update(dt, State, batter, bowler, ball);
 }
+const crowdDummy=new THREE.Object3D();let lastCrowdFrame=-1;
 function animate(time) {
   requestAnimationFrame(animate);
   const elapsed = Math.max(0, (time - lastTime) / 1000);
@@ -1333,6 +1347,12 @@ function animate(time) {
       previousBall.z + (ball.pos.z - previousBall.z) * clock.alpha);
   }
   if(State.isBowling())updateBowlingUI();
+  if(State.phase===Phases.FLIGHT){ballMesh.rotation.x=clock.now*bowler.seamRotation;ballMesh.rotation.z=bowler.deliveryType==='inswing'?-0.5:bowler.deliveryType==='outswing'?0.5:0;}
+  if(crowdMesh && Math.floor(clock.now*15)!==lastCrowdFrame) {
+    lastCrowdFrame=Math.floor(clock.now*15);
+    const excitement=State.phase===Phases.CONTACT || State.phase===Phases.CHASE ? 0.11 : State.phase===Phases.RESULT ? 0.19 : 0.015;
+    crowdRest.forEach((p,i)=>{crowdDummy.position.set(p.x,p.y+Math.max(0,Math.sin(clock.now*7+i))*excitement,p.z);crowdDummy.rotation.y=p.rotation;crowdDummy.updateMatrix();crowdMesh.setMatrixAt(i,crowdDummy.matrix);});crowdMesh.instanceMatrix.needsUpdate=true;
+  }
   ballShadow.visible=ballMesh.visible;
   ballShadow.position.set(ball.pos.x,0.025,ball.pos.z);
   const dustAge=(clock.now-bounceTime)/0.45;
@@ -1361,7 +1381,7 @@ function prepareBowlingBall() {
   batter.setHandedness('right');
   const target=targetOnPitch(bowlingControl.aim(0,0));
   bowlingMarker.position.set(target.line,0.035,target.length);bowlingMarker.visible=true;
-  showMessage('Hold to run in · drag to aim · release on gold',0);
+  showMessage('Aim at the pitch marker',1400);
 }
 canvas.addEventListener('pointerdown',e=>{
   if(!State.isBowling()||![Phases.GUARD,Phases.RUNUP].includes(State.phase))return;
@@ -1484,6 +1504,8 @@ if (savedHandedness) State.handedness = savedHandedness;
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsOverlay = document.getElementById('settingsOverlay');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+settingsOverlay.insertBefore(viewToggleBtn,closeSettingsBtn);
+viewToggleBtn.removeAttribute('style');
 const handednessToggle = document.getElementById('handednessToggle');
 const helmetToggle = document.getElementById('helmetToggle');
 const reduceMotionToggle = document.getElementById('reduceMotionToggle');
@@ -1497,6 +1519,7 @@ timingAidSelect.value=State.timingAid;
 timingAidSelect.addEventListener('change',()=>{State.timingAid=timingAidSelect.value;localStorage.setItem('cricfun3d_timingAid',State.timingAid);});
 
 function toggleSettingsEl(el, on) {
+  el.setAttribute('aria-checked',String(on));
   if (on) {
     el.classList.add('on');
     el.querySelector('.knob').style.transform = 'translateX(20px)';
@@ -1673,7 +1696,7 @@ function showPracticeResults() {
 
 // Show start screen
 startBtn.disabled = false;
-startBtn.textContent = 'PLAY';
+startBtn.textContent = 'PLAY FULL MATCH';
 document.getElementById('loadStatus').textContent = 'Ready to play';
 
 // Expose for debugging

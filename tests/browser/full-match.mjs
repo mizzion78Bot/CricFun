@@ -410,3 +410,20 @@ describe('player bowling and two innings on a phone',()=>{
     });
   }
 });
+
+
+describe('phone layout and screens',()=>{
+ for(const viewport of [{width:360,height:640},{width:390,height:844},{width:844,height:390}])it(`visible controls fit ${viewport.width} by ${viewport.height}`,async()=>{
+  const g=await openGame({viewport,start:false});
+  const check=async selector=>{
+   const bounds=await g.page.locator(selector).evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {id:e.id,top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};}));
+   for(const r of bounds){assert.ok(r.top>=-1 && r.bottom<=viewport.height+1 && r.left>=-1 && r.right<=viewport.width+1,JSON.stringify(r));assert.ok(r.height>=43,JSON.stringify(r));}
+  };
+  await check('#startScreen button');
+  await g.page.locator('#settingsBtn').tap();await check('#settingsOverlay button, #settingsOverlay select, #settingsOverlay .mode-btn');
+  await g.page.locator('#closeSettingsBtn').tap();await g.page.locator('#startBtn').tap();await g.page.clock.runFor(100);
+  await check('#settingsBtn');
+  await g.page.keyboard.press('Escape');await check('#resumeBtn');await g.page.locator('#resumeBtn').tap();
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+});

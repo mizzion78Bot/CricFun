@@ -15,7 +15,7 @@
 2. Real batter — implemented first pass, awaiting owner phone feel feedback. Completed: whole-body pure pose, six shots, visual contact, head/feet rhythm, contact balance, sounds/guidance; strips and owner phone feedback.
 3. Fair contest — mechanics implemented and checked; balance targets remain open. Completed: delivery checks, swing/spin, fielding, 500-match balance simulations.
 4. Bowling/full match — connected and full browser checks passed; AI balance still open. Completed: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
-5. Match-day layout — pending: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
+5. Match-day layout — implemented, reviewed at all three sizes; real phone remains untested. Completed: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
 6. Return play — pending: 20 chases, daily, stats, robust saves and tests.
 7. Release readiness — pending: local licensed three.js, offline cache, module split, lint, docs, performance settings.
 
@@ -57,3 +57,10 @@
 - Browser includes controlled legal scoring outcomes for win/loss/tie accounting and a natural touch-driven two-innings match; controlled result cases isolate accounting from random fielding, not substitutes for natural play.
 - Full checks: **117 unit tests, 34 browser tests passed**, zero failures. Inspected real rendered bowling ready/gather/flight screenshots; bottom messages overlap controls and will be fixed in layout milestone.
 - Removed free runs for blocks/pickups too close to run. Latest 500-match batting rates: **37.2% / 82.2%**. Latest 500-innings defence model: **327/500 defended (65.4%), 25 ties**, total 20, release error 80 ms. AI tuning remains above the desired ~50% defence target.
+
+
+## Match-day layout milestone
+- Bright sky, dark blue sight screen, pale ball with contrasting seam, both sets of stumps and corrected popping crease. Green/orange kits, consistent fielder figures, umpire legs, crowd motion/reactions.
+- View button moved to settings. Settings available from menu/play, safe-area spacing, 44 px controls, accessible labelled switches and smaller messages above bowling controls.
+- Reviewed nine real rendered screens at **360×640, 390×844, 844×390**; contact sheets in `docs/review/`. Added automated bounds/touch-size checks at all three sizes. Final screenshots will be refreshed after progress/offline work.
+- Full checks passed: **121 unit tests** (including the prepared pure progress foundation), **37 browser tests**. No real phone test or performance measurement yet.
