@@ -1,5 +1,42 @@
 // bowler.js - Bowler run-up, gather, release animation (pure logic, no three.js)
-import { CFG } from './physics.js';
+import { Ball, stepBall } from './physics.js';
+
+// Top of the bowling arm, just behind the bowling crease
+export const RELEASE_POINT = { x: -0.23, y: 2.1, z: -18.9 };
+
+// Where each delivery pitches: metres in front of the stumps (z = 0), so a bigger
+// negative number is a shorter ball. A full toss would only land behind the batter.
+const LENGTHS = {
+  full_toss: 1, half_volley: -3, stock: -6.5, inswing: -5.5, outswing: -5.5,
+  off_spin: -4.5, leg_spin: -4.5, yorker: -1.7, bouncer: -10, slower: -5.5,
+};
+// Where each delivery passes the stumps: x in metres, 0 = middle stump
+const LINES = { inswing: -0.25, outswing: 0.35, off_spin: -0.2, leg_spin: 0.25 };
+
+function landingZ(pace, angle, slope) {
+  const ball = new Ball();
+  const flat = pace * Math.cos(angle) / Math.hypot(1, slope);
+  const p = RELEASE_POINT;
+  ball.reset(p.x, p.y, p.z, flat * slope, pace * Math.sin(angle), flat);
+  for (let t = 0; t < 4 && !ball.bouncedSinceHit; t += 1 / 120) stepBall(ball, 1 / 120);
+  return ball.pos.z;
+}
+
+// Velocity that sends the ball from the hand to a chosen spot.
+// line = x where it passes the stumps, length = z where it first lands.
+// Neither drag nor the bounce changes its direction over the ground, so the line is
+// exact; the length is found by trying steeper and flatter angles.
+export function aimDelivery({ pace, line, length }) {
+  const slope = (line - RELEASE_POINT.x) / -RELEASE_POINT.z;
+  let steep = -0.8, flat = 0.4;
+  for (let i = 0; i < 18; i++) {
+    const mid = (steep + flat) / 2;
+    if (landingZ(pace, mid, slope) < length) steep = mid; else flat = mid;
+  }
+  const angle = (steep + flat) / 2;
+  const along = pace * Math.cos(angle) / Math.hypot(1, slope);
+  return { x: along * slope, y: pace * Math.sin(angle), z: along };
+}
 
 export const BowlerState = {
   MARK: 'mark',
@@ -26,10 +63,12 @@ export class Bowler {
   constructor() {
     this.state = BowlerState.MARK;
     this.t = 0; // time in current state
+    this.runupTime = null; // set to override the usual run-up length
+    this.holdBall = false; // true = wait at the top of the action until released
     this.deliveryType = DeliveryType.STOCK;
     this.pace = 30; // m/s
-    this.releasePoint = { x: 0, y: 2.2, z: -19.6 };
-    this.targetContactZ = -0.35;
+    this.line = 0;    // x where the ball passes the stumps
+    this.length = LENGTHS.stock; // z where it pitches
     this.isRightArm = true;
     this.lastWasBouncer = false;
 
@@ -57,6 +96,14 @@ export class Bowler {
       wristL: { x: 0, y: 0, z: 0 },
       wristR: { x: 0, y: 0, z: 0 },
     };
+  }
+
+  // Bowl exactly this ball: the player's own bowling, and practice deliveries.
+  setDelivery({ type = DeliveryType.STOCK, pace = this.pace, line = LINES[type] ?? 0, length = LENGTHS[type] }) {
+    this.deliveryType = type;
+    this.pace = pace;
+    this.line = line;
+    this.length = length;
   }
 
   selectDelivery(ballNumber, rng, stakesTier = 0) {
@@ -102,6 +149,8 @@ export class Bowler {
       if (stakesTier >= 2) this.pace += 1.5;
     }
 
+    this.setDelivery({ type: this.deliveryType });
+
     // Set seam rotation for readable cues
     switch (this.deliveryType) {
       case DeliveryType.INSWING:
@@ -146,7 +195,7 @@ export class Bowler {
 
       case BowlerState.GATHER:
         this.updateGather();
-        if (this.t > 0.25) {
+        if (this.t > 0.25 && !this.holdBall) {
           this.state = BowlerState.RELEASE;
           this.t = 0;
         }
@@ -188,6 +237,7 @@ export class Bowler {
   }
 
   getRunupDuration() {
+    if (this.runupTime) return this.runupTime;
     // Spinners get shorter walk-in
     if (this.deliveryType === DeliveryType.OFF_SPIN ||
         this.deliveryType === DeliveryType.LEG_SPIN) {
@@ -278,11 +328,11 @@ export class Bowler {
     this.joints.elbowR.x = 0.5 * eased;
   }
 
-  // Returns release data: position from hand bone + velocity, synchronized
+  // Where the ball leaves the hand and how fast. The position is where the drawn
+  // arm is at the top of its swing.
   getReleaseData() {
-    const hand = this.getHandPosition();
-    const vel = this.getReleaseVelocity();
-    return { position: { ...hand }, velocity: { ...vel }, hand };
+    const hand = { ...RELEASE_POINT };
+    return { position: { ...hand }, velocity: this.getReleaseVelocity(), hand };
   }
 
   getHandPosition() {
@@ -337,43 +387,7 @@ export class Bowler {
   }
 
   getReleaseVelocity() {
-    // Calculate initial ball velocity based on delivery type and hand speed
-    const hand = this.getHandPosition();
-    const dir = {
-      x: -hand.x * 0.1, // slight angle toward stumps
-      y: 0.15, // upward component
-      z: 1.0, // toward batter
-    };
-    const len = Math.hypot(dir.x, dir.y, dir.z);
-    dir.x /= len; dir.y /= len; dir.z /= len;
-
-    // Adjust for delivery type
-    switch (this.deliveryType) {
-      case DeliveryType.FULL_TOSS:
-        dir.y = 0.25; break;
-      case DeliveryType.HALF_VOLLEY:
-        dir.y = 0.18; break;
-      case DeliveryType.YORKER:
-        dir.y = 0.05; break;
-      case DeliveryType.BOUNCER:
-        dir.y = 0.35; break;
-      case DeliveryType.INSWING:
-        dir.x = -0.08; break;
-      case DeliveryType.OUTSWING:
-        dir.x = 0.08; break;
-      case DeliveryType.OFF_SPIN:
-        dir.x = -0.04; dir.y = 0.22; break;
-      case DeliveryType.LEG_SPIN:
-        dir.x = 0.04; dir.y = 0.22; break;
-      case DeliveryType.SLOWER:
-        dir.y = 0.2; break;
-    }
-
-    return {
-      x: dir.x * this.pace,
-      y: dir.y * this.pace,
-      z: dir.z * this.pace,
-    };
+    return aimDelivery({ pace: this.pace, line: this.line, length: this.length });
   }
 
   easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
@@ -382,6 +396,8 @@ export class Bowler {
 
   reset() {
     this.state = BowlerState.MARK;
+    this.holdBall = false;
+    this.runupTime = null;
     this.t = 0;
   }
 }

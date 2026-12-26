@@ -22,6 +22,7 @@ export class Match {
     this.playerBatWkts = 0;
     this.aiBatRuns = 0;
     this.aiBatWkts = 0;
+    this.ballsLeft = 0; // balls the AI had left when its innings ended
     this.target = 0; // what the AI must chase, set once the player's innings ends
   }
 
@@ -32,24 +33,33 @@ export class Match {
     this.phase = MatchPhase.BOWLING;
   }
 
-  endBowlingInnings(aiRuns, aiWkts) {
+  endBowlingInnings(aiRuns, aiWkts, ballsLeft = 0) {
+    this.ballsLeft = ballsLeft;
     this.aiBatRuns = aiRuns;
     this.aiBatWkts = aiWkts;
     this.phase = MatchPhase.RESULT;
   }
 
-  // true = player successfully defended the total (AI did not reach target)
+  // Scores level: nobody wins
+  tied() {
+    return this.aiBatRuns === this.target - 1;
+  }
+
+  // true = player successfully defended the total
   playerWon() {
-    return this.aiBatRuns < this.target;
+    return this.aiBatRuns < this.target - 1;
   }
 
   resultSummary() {
     const won = this.playerWon();
-    const margin = won
-      ? `defended by ${this.target - 1 - this.aiBatRuns} runs`
-      : `chased down, lost by ${10 - this.aiBatWkts} wickets in hand`;
+    const tied = this.tied();
+    const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const margin = tied ? 'Scores level'
+      : won ? `You defended it by ${count(this.target - 1 - this.aiBatRuns, 'run')}`
+      : `Chased down with ${count(this.ballsLeft, 'ball')} to spare`;
     return {
       won,
+      tied,
       margin,
       playerBatRuns: this.playerBatRuns,
       playerBatWkts: this.playerBatWkts,

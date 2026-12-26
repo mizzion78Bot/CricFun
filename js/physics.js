@@ -6,6 +6,8 @@ export const CFG = {
   DRAG_K: 0.006,
   REST: 0.45,
   FRICTION: 0.72,
+  PITCH_REST: 0.55,     // a bowled ball comes off the hard pitch higher and
+  PITCH_FRICTION: 0.82, // faster than a hit ball comes off the grass
   MAX_EXIT: 52,      // m/s off the bat at full power
   boundaryR: 62,
   pitchLen: 20.12,
@@ -18,6 +20,7 @@ export class Ball {
     this.pos = { x: 0, y: 0, z: 0 };
     this.vel = { x: 0, y: 0, z: 0 };
     this.bouncedSinceHit = false;
+    this.bowled = false; // true from the bowler's hand until the bat hits it
     this.radius = 0.036; // cricket ball radius in meters
   }
 
@@ -25,6 +28,7 @@ export class Ball {
     this.pos.x = x; this.pos.y = y; this.pos.z = z;
     this.vel.x = vx; this.vel.y = vy; this.vel.z = vz;
     this.bouncedSinceHit = false;
+    this.bowled = false;
   }
 }
 
@@ -49,9 +53,10 @@ export function stepBall(ball, dt) {
   // Bounce on pitch (y = 0)
   if (ball.pos.y <= ball.radius && ball.vel.y < 0) {
     ball.pos.y = ball.radius;
-    ball.vel.y = -ball.vel.y * CFG.REST;
-    ball.vel.x *= CFG.FRICTION;
-    ball.vel.z *= CFG.FRICTION;
+    const friction = ball.bowled ? CFG.PITCH_FRICTION : CFG.FRICTION;
+    ball.vel.y = -ball.vel.y * (ball.bowled ? CFG.PITCH_REST : CFG.REST);
+    ball.vel.x *= friction;
+    ball.vel.z *= friction;
     ball.bouncedSinceHit = true;
   }
 }
@@ -60,7 +65,7 @@ export function stepBall(ball, dt) {
 // Negative once it has gone past.
 export function timeToBat(ball) {
   if (ball.pos.z >= CFG.contactZ) return (CFG.contactZ - ball.pos.z) / Math.max(0.1, ball.vel.z);
-  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius: ball.radius };
+  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius: ball.radius, bowled: ball.bowled };
   const dt = 1 / 60;
   for (let t = 0; t < 3; t += dt) {
     const z = sim.pos.z;
@@ -81,6 +86,16 @@ export function exitVelocity(batFace, incomingVel) {
     y: Math.max(2, n.y * speed - incomingVel.y * 0.2),
     z: n.z * speed,
   };
+}
+
+// Did the ball go through the stumps (z = 0) between two positions? Checked along the
+// path, because a quick ball moves further in one frame than the stumps are deep.
+export function hitsStumps(before, after, radius) {
+  if (before.z >= 0 || after.z < 0) return false;
+  const t = -before.z / (after.z - before.z);
+  const x = before.x + (after.x - before.x) * t;
+  const y = before.y + (after.y - before.y) * t;
+  return Math.abs(x) <= 0.133 + radius && y <= 0.711 + radius;
 }
 
 export function isSix(ball) {

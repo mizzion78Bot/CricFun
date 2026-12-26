@@ -605,6 +605,7 @@ function releaseBall() {
   const vel = release.velocity;
 
   ball.reset(handPos.x, handPos.y, handPos.z, vel.x, vel.y, vel.z);
+  ball.bowled = true;
   ballMesh.position.set(handPos.x, handPos.y, handPos.z);
   ballMesh.visible = true;
 
@@ -719,6 +720,7 @@ function resolveContact() {
     // Calculate ball exit velocity
     const exitVel = exitVelocity(batFace, ball.vel);
     ball.vel = exitVel;
+    ball.bowled = false;
     ball.bouncedSinceHit = false;
 
     // Play sound
@@ -1386,8 +1388,7 @@ function startPracticeBall() {
   trailIndex = 0;
   
   bowler.selectDelivery(State.practice.ballsCompleted, rng);
-  bowler.deliveryType = deliveryType;
-  bowler.pace = pace;
+  bowler.setDelivery({ type: deliveryType, pace });
   bowler.reset();
   batter.reset();
   batter.setHandedness(State.handedness || 'right');

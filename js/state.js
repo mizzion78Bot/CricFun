@@ -44,8 +44,11 @@ export const State = {
   muted: false,
   handedness: 'right', // 'right' | 'left'
 
-  // Game mode: 'chase' (target chase) | 'practice' (hand-eye decision practice)
+  // Game mode: 'match' (bat, then bowl) | 'chase' (bat only, chase a target) | 'practice'
+  // ('match' is not wired into main.js yet, so the live default stays 'chase')
   gameMode: 'chase',
+  // Who has the bat: 'bat' = the player, 'bowl' = the AI. The score above is theirs.
+  innings: 'bat',
 
   // Practice mode state
   practice: {
@@ -66,7 +69,23 @@ export const State = {
   debug: false,
   seed: 1,
   
+  isBowling() {
+    return this.innings === 'bowl';
+  },
+
+  // The AI's reply: a fresh score, and the total it has to reach
+  startBowlingInnings(target) {
+    this.innings = 'bowl';
+    this.target = target;
+    this.runs = 0;
+    this.wkts = 0;
+    this.balls = 0;
+    this.deliveryIndex = 0;
+  },
+
   resetMatch() {
+    this.innings = 'bat';
+    this.target = 24;
     this.runs = 0;
     this.wkts = 0;
     this.balls = 0;
@@ -93,7 +112,7 @@ export const State = {
   
   addRuns(r) {
     this.runs += r;
-    if (this.runs > this.best) {
+    if (!this.isBowling() && this.runs > this.best) {
       this.best = this.runs;
       localStorage.setItem('cricfun3d_best', this.best);
     }

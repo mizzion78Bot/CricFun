@@ -6,6 +6,7 @@ export const CameraMode = {
   FIRST: 'first',
   CLASSIC: 'classic',
   CHASE: 'chase',
+  BOWL: 'bowl',
 };
 
 export class CameraSystem {
@@ -53,10 +54,12 @@ export class CameraSystem {
   }
 
   setMode(mode) {
-    this.mode = mode;
-    if (mode === CameraMode.CHASE) {
+    if (mode === CameraMode.CHASE && this.mode !== mode) {
       this.chase.blendProgress = 0;
+      this.chase.from = { ...this.eyeTarget };
     }
+    if (mode === CameraMode.BOWL && this.mode !== mode) this.bowl = null; // cut, don't glide
+    this.mode = mode;
     // Sync helmet visibility
     this.setHelmetVisible(mode === CameraMode.FIRST);
   }
@@ -68,6 +71,9 @@ export class CameraSystem {
         break;
       case CameraMode.CLASSIC:
         this.updateClassic(dt, gameState, batter, bowler, ball);
+        break;
+      case CameraMode.BOWL:
+        this.updateBowl(dt, gameState, ball);
         break;
       case CameraMode.CHASE:
         this.updateChase(dt, gameState, ball);
@@ -132,6 +138,28 @@ export class CameraSystem {
     }
   }
 
+  // The bowler's view: high enough behind the bowler to see the pitch over their head.
+  // Runs in with them, then follows the ball down to the batter.
+  updateBowl(dt, gameState, ball) {
+    const phase = gameState.phase;
+    let eye, look = { x: 0, y: 0.1, z: -4 };
+    if (phase === 'guard' || phase === 'runup') {
+      eye = { x: 0, y: 3.6, z: (gameState.bowlerZ ?? -25) - 6 };
+    } else {
+      eye = { x: 0.5, y: 2.9, z: -14 };
+      look = { x: 0, y: 0.7, z: 0 };
+      if (phase === 'contact') look = { x: ball.pos.x, y: Math.max(0.7, ball.pos.y), z: Math.max(-6, ball.pos.z) };
+    }
+    if (!this.bowl) this.bowl = { eye: { ...eye }, look: { ...look } };
+    const k = 1 - Math.exp(-dt * (phase === 'runup' ? 9 : 4));
+    for (const axis of ['x', 'y', 'z']) {
+      this.bowl.eye[axis] = this.lerp(this.bowl.eye[axis], eye[axis], k);
+      this.bowl.look[axis] = this.lerp(this.bowl.look[axis], look[axis], k);
+    }
+    this.eyeTarget = { ...this.bowl.eye };
+    this.lookTarget = { ...this.bowl.look };
+  }
+
   updateChase(dt, gameState, ball) {
     if (!ball) return;
     
@@ -167,8 +195,8 @@ export class CameraSystem {
       chaseLook.y = 0.5;
     }
     
-    // Blend from first-person position
-    const fpEye = this.batterEye();
+    // Blend from wherever the camera was when the ball was hit
+    const fpEye = this.chase.from;
     const fpLook = { x: ball.pos.x, y: ball.pos.y, z: ball.pos.z };
     
     this.eyeTarget = {

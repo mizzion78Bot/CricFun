@@ -23,6 +23,8 @@ export class InputManager {
       hasMoved: false,
     };
     
+    this.enabled = true; // off while the player is bowling
+
     // Commit threshold (40px per plan)
     this.commitThreshold = 40;
     this.directionSampleDuration = 60; // ms
@@ -67,6 +69,7 @@ export class InputManager {
 
   onPointerDown(e) {
     // A thumb may rest on the screen before the ball is bowled
+    if (!this.enabled) return;
     if (!['guard', 'runup', 'flight'].includes(State.phase)) return;
     
     e.preventDefault();
