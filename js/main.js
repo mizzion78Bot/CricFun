@@ -118,7 +118,9 @@ function startMatch() {
   State.practice.active = State.gameMode === 'practice';
   State.practice.ballsCompleted = 0; State.practice.decisionLog = [];
   State.phase = Phases.GUARD;
+  settleSignals();
   if (State.practice.active) startPracticeBall(); else nextBall();
+  cameraSystem.update(0, State, batter, bowler, ball); // the first frame is already at the crease
   loop.start();
 }
 
@@ -561,7 +563,14 @@ function startThrow(fielder) {
   fielder.mesh.rotation.x=0.35;
   after(0.8,()=>{fielder.mesh.rotation.x=0;fieldThrow=null;onRuns(runs);});
 }
+// Timed clean-up is cancelled when a ball ends, so tidy the label and signal here.
+function settleSignals() {
+  feedbackEl.classList.remove('show');
+  umpireArmL.position.set(-0.3, 1.28, 0); umpireArmL.rotation.set(0, 0, 0.25);
+  umpireArmR.position.set(0.3, 1.28, 0);  umpireArmR.rotation.set(0, 0, -0.25);
+}
 function checkOver() {
+  settleSignals();
   if(!State.isBowling()) recordTiming(teaching,State.hitInfo?.quality);
   saveValue(localStorage,'cricfun3d_teaching',JSON.stringify(teaching));
   if (State.gameMode === 'practice') { startPracticeBall(); return; }
@@ -666,7 +675,7 @@ function updateUI() {
 const figureParts={batterGroup,batMesh,limbs,frontPad,backPad,frontShoe,backShoe,legs,torso,batterHead,batterHelmet,batterCap,observerBody,placeLimb};
 function updateBatterVisual() {
  const pose=batPose(batter,ball.pos,CFG.contactZ,{reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length});State.pose=pose;
- poseFigure(figureParts,pose,{firstPerson:cameraSystem.mode===CameraMode.FIRST,headgear:State.isBowling()?'helmet':profiles.active.headgear,shot:batter.shotType});
+ poseFigure(figureParts,pose,{firstPerson:cameraSystem.mode===CameraMode.FIRST,eye:camera,headgear:State.isBowling()?'helmet':profiles.active.headgear,shot:batter.shotType});
 }
 
 let lastFootstep=-1;

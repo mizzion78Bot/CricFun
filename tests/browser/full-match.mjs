@@ -509,6 +509,16 @@ describe('release readiness on a phone',()=>{
 });
 
 
+describe('between balls',()=>{
+ it('a miss label and the umpire signal never carry over to the next ball',async()=>{
+  const g=await openGame({mode:'chase'});let labelled=false;
+  for(let n=0;n<2;n++) {
+   const played=await playBall(g,{...UP,offsetMs:-260});if(played.flight.some(f=>/TOO/.test(f.feedback))||/TOO/.test(played.end.feedback))labelled=true;
+   assert.equal(await g.page.locator('#timingFeedback').evaluate(e=>e.classList.contains('show')),false);
+  }
+  assert.ok(labelled,'the miss was explained');assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+});
 describe('daily course fairness',()=>{
  it('different shots and saved difficulty get the same deliveries for the date',async()=>{
   const courses=[];

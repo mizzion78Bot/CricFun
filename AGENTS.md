@@ -5,7 +5,7 @@ Read `docs/FINISH_PLAN.md` for current work and validation, then `docs/CODEX_PRO
 ## Boundaries
 
 - Do not touch other projects or checkouts.
-- Current development branch: `feat/finish-game`, based on `feat/bowling` (`76d5a64`). `origin/main` (`680c8c9`) was already an ancestor when fetched. Do not restart Step 0 or recreate the branch blindly.
+- Current development branch: `feat/real-cricket`. Its base `feat/finish-game`, based on `feat/bowling` (`76d5a64`). `origin/main` (`680c8c9`) was already an ancestor when fetched. Do not restart Step 0 or recreate the branch blindly.
 - **Ask the owner before any push, merge to main or publication.** The live site updates from `main`. No document grants release approval.
 - Never discard, stash or overwrite somebody else's work. Check status first. Stage by file name; never `git add -A`. `work/` is ignored and holds local review scripts/logs.
 - Plain JS modules, locally vendored three.js **0.161.0**, no build step/framework/backend/runtime packages. All new art and sound are procedural.

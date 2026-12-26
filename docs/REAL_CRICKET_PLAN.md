@@ -18,7 +18,7 @@
 | Balance | 500-match models and independent RNG streams | Hand parity, shot-plan/running simulations, same public timing windows; report actual rates |
 
 ## Milestones
-1. Saved batter profile and choose screen — in progress. Keep hand/headgear/view/button side/running independent; queue during play.
+1. Saved batter profile and choose screen — done and published. Keep hand/headgear/view/button side/running independent; queue during play.
 2. True left-hander — pending. Central relative-side model, right-arm release preserved, mirrored intent/field/keeper, CPU left-hander and round-wicket variation.
 3. Helmet/cap experience — pending. Camera-attached 3D shapes, visibility proofs, audio/evade differences with identical results.
 4. Cricket decisions — pending. Guard/field view, bowler plans/clues, leave and length-aware existing motions, correct LBW and keeper, real-pace practice.
@@ -36,3 +36,8 @@
 
 ## Profile milestone working validation
 - Pure profile validation/migration/next-ball queue has 3 unit tests passing. Focused phone run: 13 checks passed, including defaults/trial, four hand/headgear pairs, pause/deferred application/reload/legacy values and all three viewport bounds. Full milestone suites and rendered review running.
+
+## First release, 26 December 2026
+- Codex stopped mid-job; Claude took over with the owner's instruction to finish everything and publish to GitHub Pages.
+- Fixed: the timing label and umpire signal carried over to later balls; first-person sleeves showed cut-off ends; the first frame drew before the camera was placed.
+- 135 unit tests, 55 browser tests and lint passed.
