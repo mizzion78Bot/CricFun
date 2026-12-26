@@ -96,6 +96,14 @@ export class Batter {
     this.shotType = this.determineShotType(this.swingDirection, this.swingPower);
   }
 
+  // The finger keeps moving for a moment after the swing starts; follow it.
+  refineSwing(direction, power) {
+    if (this.state !== BatterState.DOWNSWING) return;
+    this.swingDirection = this.normalize(direction);
+    this.swingPower = Math.max(this.swingPower, Math.min(1.5, power));
+    this.shotType = this.determineShotType(this.swingDirection, this.swingPower);
+  }
+
   determineShotType(dir, power) {
     // dir: x = off/leg (+x = off for right-hander), y = loft/ground (+y = loft)
     const mirror = this.handedness === 'left' ? -1 : 1;

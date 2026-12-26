@@ -39,9 +39,9 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right' } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 } } = {}) {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    viewport, hasTouch: true, isMobile: true,
   });
   const page = await context.newPage();
   const errors = [];
@@ -57,7 +57,7 @@ async function openGame({ handedness = 'right' } = {}) {
   }, handedness);
   await page.goto(baseUrl);
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
-  await page.clock.pauseAt(1000);
+  await page.clock.pauseAt(600_000); // later than any real page load
   const touch = await context.newCDPSession(page);
   await page.locator('#startBtn').click();
   return { context, page, touch, errors };
@@ -70,30 +70,46 @@ const look = page => page.evaluate(() => {
     pos: { ...ball.pos }, vel: { ...ball.vel },
     quality: State.hitInfo?.quality ?? null, shot: batter.shotType,
     message: document.getElementById('msg').textContent,
+    feedback: document.getElementById('timingFeedback').textContent,
+    power: batter.swingPower,
+    view: window.__cricfun.camera.mode,
+    onScreen: (() => {
+      const cam = window.__cricfun.camera.camera;
+      cam.updateMatrixWorld();
+      const p = cam.position.clone().copy(ball.pos).project(cam);
+      return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1;
+    })(),
+    ring: (() => {
+      const el = document.getElementById('timing-ring');
+      return el.hidden ? null : { size: parseFloat(el.style.width), gold: el.style.borderColor === 'rgb(255, 215, 0)' };
+    })(),
   };
 });
 
-// A quick flick: finger down, one long move, finger up.
-async function swipe(touch, dx, dy) {
+// Moves a finger the way a phone reports it: one position per frame.
+async function swipe({ page, touch }, dx, dy, frames) {
   const x = 195, y = 520;
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  if (dx || dy) {
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] });
+  for (let i = 1; i <= frames; i++) {
+    await page.clock.runFor(FRAME_MS);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / frames, y: y + dy * i / frames }] });
   }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 // Plays one ball. `shot` is { dx, dy, offsetMs }, or null to leave the ball.
 // offsetMs is measured against where the ball really is, not the game's own estimate.
-async function playBall({ page, touch }, shot) {
+async function playBall(game, shot) {
+  const { page } = game;
   const start = (await look(page)).balls;
-  const seen = { phases: new Set(), hit: null, messages: new Set() };
+  const seen = { phases: new Set(), hit: null, messages: new Set(), flight: [] };
   let swung = false;
   for (let frame = 0; frame < MAX_FRAMES_PER_BALL; frame++) {
     await page.clock.runFor(FRAME_MS);
     const now = await look(page);
     if (now.balls !== start || now.phase === 'over') return { ...seen, end: now };
     seen.phases.add(now.phase);
+    if (now.phase === 'flight') seen.flight.push(now);
     seen.messages.add(now.message);
     for (const v of [...Object.values(now.pos), ...Object.values(now.vel)]) {
       assert.ok(Number.isFinite(v), `ball ${start + 1}: position or speed is not a number in phase ${now.phase}`);
@@ -101,10 +117,12 @@ async function playBall({ page, touch }, shot) {
     if (now.quality && !seen.hit) seen.hit = now;
     if (shot && !swung && now.phase === 'flight') {
       const msToBat = (-1.0 - now.pos.z) / now.vel.z * 1000;
-      // The bat arrives 120 ms after the swipe.
-      if (msToBat <= 120 - shot.offsetMs) {
+      // The bat arrives 120 ms after the finger has moved 40px.
+      const frames = shot.frames ?? 4;
+      const travel = Math.ceil(40 / Math.max(1, Math.hypot(shot.dx, shot.dy)) * frames) * FRAME_MS;
+      if (msToBat <= 120 + (frames && travel) - shot.offsetMs) {
         swung = true;
-        await swipe(touch, shot.dx, shot.dy);
+        await swipe(game, shot.dx, shot.dy, frames);
       }
     }
   }
@@ -113,7 +131,7 @@ async function playBall({ page, touch }, shot) {
 
 const UP = { dx: 0, dy: -160, offsetMs: 0 };
 
-describe('full match in a browser', () => {
+describe('full match in a browser', { concurrency: 3 }, () => {
   it('plays from PLAY to the result screen, hitting every ball', async () => {
     const game = await openGame();
     let last = { balls: 0, runs: 0, wkts: 0 };
@@ -122,6 +140,7 @@ describe('full match in a browser', () => {
       assert.ok(last.balls < 12, 'match went past 12 balls');
       const ball = await playBall(game, UP);
       assert.ok(ball.hit, `ball ${last.balls + 1}: a well-timed swing did not hit (${[...ball.messages].join(', ')})`);
+      assert.strictEqual(ball.flight[0].view, 'first', 'the batter view did not come back');
       hits++;
       last = ball.end;
     }
@@ -129,6 +148,11 @@ describe('full match in a browser', () => {
     assert.ok(last.runs >= 24 || last.wkts >= 3 || last.balls === 12, 'match ended without a reason');
     assert.ok(last.runs > 0, 'well-timed hits scored no runs');
     await game.page.locator('#endScreen').waitFor({ state: 'visible' });
+
+    // Play Again starts a second match that also works
+    await game.page.locator('#againBtn').click();
+    const again = await playBall(game, UP);
+    assert.ok(again.hit && again.end.balls === 1, 'second match is broken');
     assert.deepStrictEqual(game.errors, []);
     await game.context.close();
   });
@@ -146,18 +170,38 @@ describe('full match in a browser', () => {
     await game.context.close();
   });
 
-  it('finishes when every ball is left alone', async () => {
-    const game = await openGame();
-    let last = { balls: 0 };
-    while (last.phase !== 'over') last = (await playBall(game, null)).end;
-    assert.strictEqual(last.runs, 0);
-    assert.ok(last.balls === 12 || last.wkts === 3);
-    assert.deepStrictEqual(game.errors, []);
-    await game.context.close();
-  });
+  for (const [label, options] of [
+    ['upright phone', {}],
+    ['left-hander', { handedness: 'left' }],
+    ['sideways phone', { viewport: { width: 844, height: 390 } }],
+  ]) {
+    it(`every ball can be watched all the way to the bat, with a ring that closes (${label})`, async () => {
+      const game = await openGame(options);
+      // Leaving straight balls loses wickets; allow them all so every delivery is seen
+      await game.page.evaluate(() => { window.__cricfun.State.maxWickets = 99; });
+      let last = { balls: 0 };
+      while (last.phase !== 'over') {
+        const ball = await playBall(game, null);
+        const name = `ball ${last.balls + 1}`;
+        const coming = ball.flight.filter(f => f.pos.z < -0.9);
+        assert.ok(coming.every(f => f.onScreen), `${name} left the screen`);
+        const rings = coming.map(f => f.ring);
+        assert.ok(rings.every(Boolean), `${name} had no ring`);
+        assert.ok(rings.every((r, i) => i === 0 || r.gold || r.size <= rings[i - 1].size + 3), `${name}: ring opened again`);
+        const gold = coming.find(f => f.ring.gold);
+        const msLeft = (-1 - gold.pos.z) / gold.vel.z * 1000;
+        assert.ok(msLeft > 150 && msLeft < 260, `${name}: ring turned gold ${msLeft.toFixed(0)} ms before the bat`);
+        last = ball.end;
+      }
+      assert.strictEqual(last.runs, 0);
+      assert.strictEqual(last.balls, 12);
+      assert.deepStrictEqual(game.errors, []);
+      await game.context.close();
+    });
+  }
 });
 
-describe('one swing in a browser', () => {
+describe('one swing in a browser', { concurrency: 4 }, () => {
   for (const [offsetMs, expected] of [[0, 'sweet'], [80, 'good'], [-80, 'good'], [145, 'ok'], [-145, 'ok'], [-260, null]]) {
     it(`${offsetMs} ms off is ${expected ?? 'a miss'}`, async () => {
       const game = await openGame();
@@ -186,9 +230,41 @@ describe('one swing in a browser', () => {
     }
   }
 
+  for (const [name, dy, frames, check] of [
+    ['a quick flick is a lofted hit', -160, 4, h => h.shot === 'loft' && h.power > 0.85],
+    ['a gentle swipe is a grounded drive, not a block', -60, 10, h => h.shot === 'drive' && h.power < 0.6],
+    ['a tap with a wobbly thumb is a block', -5, 1, h => h.shot === 'block'],
+  ]) {
+    it(name, async () => {
+      const game = await openGame();
+      const ball = await playBall(game, { dx: 0, dy, offsetMs: 0, frames });
+      assert.ok(ball.hit && check(ball.hit), JSON.stringify(ball.hit));
+      await game.context.close();
+    });
+  }
+
+  it('a thumb resting on the screen before the ball is bowled can still swipe', async () => {
+    const game = await openGame();
+    const send = (type, y) => game.touch.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] });
+    await send('touchStart', 520);
+    let now;
+    do {
+      await game.page.clock.runFor(FRAME_MS);
+      now = await look(game.page);
+    } while (now.phase !== 'flight' || (-1 - now.pos.z) / now.vel.z > 0.136);
+    for (const y of [470, 420, 370]) {
+      await send('touchMove', y);
+      await game.page.clock.runFor(FRAME_MS);
+    }
+    await send('touchEnd');
+    await game.page.clock.runFor(160);
+    assert.strictEqual((await look(game.page)).quality, 'sweet');
+    await game.context.close();
+  });
+
   it('a tap is a soft block back towards the bowler', async () => {
     const game = await openGame();
-    const ball = await playBall(game, { dx: 0, dy: 0, offsetMs: 0 });
+    const ball = await playBall(game, { dx: 0, dy: 0, offsetMs: 0, frames: 0 });
     assert.strictEqual(ball.hit?.shot, 'block');
     assert.ok(ball.hit.vel.z < 0);
     await game.context.close();

@@ -56,6 +56,20 @@ export function stepBall(ball, dt) {
   }
 }
 
+// Seconds until the ball reaches the bat, allowing for drag and the bounce.
+// Negative once it has gone past.
+export function timeToBat(ball) {
+  if (ball.pos.z >= CFG.contactZ) return (CFG.contactZ - ball.pos.z) / Math.max(0.1, ball.vel.z);
+  const sim = { pos: { ...ball.pos }, vel: { ...ball.vel }, radius: ball.radius };
+  const dt = 1 / 60;
+  for (let t = 0; t < 3; t += dt) {
+    const z = sim.pos.z;
+    stepBall(sim, dt);
+    if (sim.pos.z >= CFG.contactZ) return t + dt * (CFG.contactZ - z) / (sim.pos.z - z);
+  }
+  return 3;
+}
+
 // Ball velocity off the bat. batFace.normal is the unit direction of the shot.
 export function exitVelocity(batFace, incomingVel) {
   const qualityMult = { sweet: 1.0, good: 0.85, ok: 0.65, poor: 0.4 }[batFace.quality] || 0;

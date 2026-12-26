@@ -15,13 +15,14 @@ export class CameraSystem {
     
     // First-person (helmet view)
     this.fp = {
-      eye: { x: -0.28, y: 1.62, z: -1.0 }, // batter eye from plan
-      look: { x: 0, y: 1.55, z: -19.0 }, // bowler's hand at release
+      // Just behind the crease, so the ball is still in front of the eye when it
+      // meets the bat (z = -1). x is mirrored for left-handers.
+      eye: { x: -0.28, y: 1.8, z: 0.9 },
+      yaw: 0, // radians, + = right
+      pitch: 0,
       bobAmount: 0.02, // 2cm crouch bob
       bobPhase: 0,
-      trackingStiffness: 12, // critically damped k = 1 - exp(-dt*12)
-      maxPitch: Math.PI / 3, // 60 deg up/down
-      maxYaw: Math.PI / 2.5, // ~72 deg left/right
+      trackingStiffness: 18, // k = 1 - exp(-dt*18)
     };
     
     // Classic third-person
@@ -44,7 +45,7 @@ export class CameraSystem {
     
     // Current targets (smoothed)
     this.eyeTarget = { ...this.fp.eye };
-    this.lookTarget = { ...this.fp.look };
+    this.lookTarget = { x: 0, y: 1.5, z: -19 };
     
     // Helmet overlay (DOM)
     this.helmetElement = null;
@@ -78,68 +79,45 @@ export class CameraSystem {
     this.applyToThreeCamera();
   }
 
+  batterEye() {
+    const e = this.fp.eye;
+    return { x: State.handedness === 'left' ? -e.x : e.x, y: e.y, z: e.z };
+  }
+
   updateFirstPerson(dt, gameState, batter, bowler, ball) {
     const fp = this.fp;
-    
-    // Crouch bob (2cm)
-    fp.bobPhase += dt * 2;
-    const bobY = Math.sin(fp.bobPhase) * fp.bobAmount;
-    
-    // Base eye position at batter's eye
-    const baseEye = {
-      x: -0.28,
-      y: 1.62 + bobY,
-      z: -1.0,
-    };
-    
-    // Look target depends on phase
-    switch (gameState.phase) {
-      case 'guard':
-      case 'runup':
-        // Look at bowler's hand/run-up
-        const handPos = bowler.getHandPosition ? bowler.getHandPosition() : { x: 0, y: 2.2, z: -19.0 };
-        fp.look.x = this.lerp(fp.look.x, handPos.x, 0.05);
-        fp.look.y = this.lerp(fp.look.y, handPos.y, 0.05);
-        fp.look.z = this.lerp(fp.look.z, handPos.z, 0.05);
-        break;
-        
-      case 'flight':
-        // Track ball with critically damped spring
-        if (ball) {
-          const k = 1 - Math.exp(-dt * fp.trackingStiffness);
-          fp.look.x = this.lerp(fp.look.x, ball.pos.x, k);
-          fp.look.y = this.lerp(fp.look.y, ball.pos.y, k);
-          fp.look.z = this.lerp(fp.look.z, ball.pos.z, k);
-          
-          // Clamp pitch/yaw so pitch never leaves frame before contact
-          this.clampLookDirection(fp.look, baseEye);
-        }
-        break;
-        
-      case 'contact':
-      case 'chase':
-        // Continue tracking ball
-        if (ball) {
-          const k = 1 - Math.exp(-dt * fp.trackingStiffness);
-          fp.look.x = this.lerp(fp.look.x, ball.pos.x, k);
-          fp.look.y = this.lerp(fp.look.y, ball.pos.y, k);
-          fp.look.z = this.lerp(fp.look.z, ball.pos.z, k);
-        }
-        break;
-        
-      case 'followthrough':
-        // Head turns with ball
-        if (ball) {
-          const k = 1 - Math.exp(-dt * 8); // slightly slower
-          fp.look.x = this.lerp(fp.look.x, ball.pos.x, k);
-          fp.look.y = this.lerp(fp.look.y, ball.pos.y, k);
-          fp.look.z = this.lerp(fp.look.z, ball.pos.z, k);
-        }
-        break;
+    const eye = this.batterEye();
+    if (!State.reduceMotion) {
+      fp.bobPhase += dt * 2;
+      eye.y += Math.sin(fp.bobPhase) * fp.bobAmount;
     }
-    
-    this.eyeTarget = baseEye;
-    this.lookTarget = { ...fp.look };
+
+    // Watch the bowler, then the ball. The head turns only so far while the ball
+    // comes in, which keeps the pitch in the picture; after a hit it turns freely.
+    let target = null, maxYaw = 0.9, maxUp = 0.3;
+    if (gameState.phase === 'guard' || gameState.phase === 'runup') {
+      target = { x: 0, y: 1.3, z: -19 };
+    } else if (gameState.phase === 'flight') {
+      target = ball.pos;
+    } else if (gameState.phase === 'contact') {
+      target = ball.pos; maxYaw = 2.2; maxUp = 0.7;
+    }
+    if (target) {
+      const dx = target.x - eye.x, dz = eye.z - target.z; // the bowler is at -z
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const yaw = clamp(Math.atan2(dx, dz), -maxYaw, maxYaw);
+      const pitch = clamp(Math.atan2(target.y - eye.y, Math.hypot(dx, dz)), -0.36, maxUp);
+      const k = 1 - Math.exp(-dt * fp.trackingStiffness);
+      fp.yaw = this.lerp(fp.yaw, yaw, k);
+      fp.pitch = this.lerp(fp.pitch, pitch, k);
+    }
+
+    this.eyeTarget = eye;
+    this.lookTarget = {
+      x: eye.x + Math.sin(fp.yaw) * Math.cos(fp.pitch) * 10,
+      y: eye.y + Math.sin(fp.pitch) * 10,
+      z: eye.z - Math.cos(fp.yaw) * Math.cos(fp.pitch) * 10,
+    };
   }
 
   updateClassic(dt, gameState, batter, bowler, ball) {
@@ -190,7 +168,7 @@ export class CameraSystem {
     }
     
     // Blend from first-person position
-    const fpEye = { x: -0.28, y: 1.62, z: -1.0 };
+    const fpEye = this.batterEye();
     const fpLook = { x: ball.pos.x, y: ball.pos.y, z: ball.pos.z };
     
     this.eyeTarget = {
@@ -216,33 +194,6 @@ export class CameraSystem {
   applyToThreeCamera() {
     this.camera.position.set(this.eyeTarget.x, this.eyeTarget.y, this.eyeTarget.z);
     this.camera.lookAt(this.lookTarget.x, this.lookTarget.y, this.lookTarget.z);
-  }
-
-  clampLookDirection(look, eye) {
-    // Calculate direction vector
-    const dx = look.x - eye.x;
-    const dy = look.y - eye.y;
-    const dz = look.z - eye.z;
-    const horizDist = Math.hypot(dx, dz);
-
-    // Clamp pitch (vertical) — keep ball in frame release→contact
-    const maxDyUp = Math.tan(this.fp.maxPitch) * horizDist;
-    const maxDyDown = Math.tan(this.fp.maxPitch) * horizDist;
-    look.y = Math.max(eye.y - maxDyDown, Math.min(eye.y + maxDyUp, look.y));
-
-    // Clamp yaw (horizontal) - don't let ball go off screen
-    if (horizDist > 0.001) {
-      // The pitch is along negative Z from the batter, not positive Z.
-      const angle = Math.atan2(dx, -dz);
-      const maxAngle = this.fp.maxYaw;
-      const clampedAngle = Math.max(-maxAngle, Math.min(maxAngle, angle));
-      if (angle !== clampedAngle) {
-        const newDx = Math.sin(clampedAngle) * horizDist;
-        const newDz = -Math.cos(clampedAngle) * horizDist;
-        look.x = eye.x + newDx;
-        look.z = eye.z + newDz;
-      }
-    }
   }
 
   // Project a 3D point to screen coordinates (for grille path checking)

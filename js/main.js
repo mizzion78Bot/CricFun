@@ -1,11 +1,12 @@
 // main.js - Main game loop, renderer, integration
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
-import { CFG, Ball, stepBall, isSix, isFour, exitVelocity } from './physics.js';
+import { CFG, Ball, stepBall, isSix, isFour, exitVelocity, timeToBat } from './physics.js';
 import { State, Phases } from './state.js';
 import { Bowler, BowlerState, DeliveryType } from './bowler.js';
 import { Batter, ShotType, BatterState } from './batter.js';
 import { CameraSystem, CameraMode } from './camera.js';
+import { batPose } from './batPose.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
 
@@ -161,10 +162,10 @@ scene.add(rope);
 
 // Sight screen — sized to frame the bowler, not blot out the whole horizon
 const sightScreen = new THREE.Mesh(
-  new THREE.PlaneGeometry(16, 7),
+  new THREE.PlaneGeometry(9, 4.5),
   new THREE.MeshStandardMaterial({ color: '#223326', side: THREE.DoubleSide })
 );
-sightScreen.position.set(0, 3.5, -CFG.pitchLen - 5);
+sightScreen.position.set(0, 2.25, -CFG.pitchLen - 9);
 scene.add(sightScreen);
 
 // ===== STADIUM: stands, crowd, ad boards, floodlights =====
@@ -267,24 +268,53 @@ ballMesh.visible = false;
 scene.add(ballMesh);
 
 // The physical ball is only a few CSS pixels wide at the bowler's end.
-// Track its exact projected center with a high-contrast, screen-space cue.
+// Track its exact projected center with a high-contrast, screen-space cue, and
+// close a ring around it: the moment the ring meets the ball is the moment to swipe.
 const deliveryCue = document.createElement('div');
 deliveryCue.id = 'deliveryCue';
 deliveryCue.hidden = true;
 deliveryCue.setAttribute('aria-hidden', 'true');
-deliveryCue.style.cssText = 'position:fixed;z-index:16;pointer-events:none;width:14px;height:14px;border-radius:50%;background:#ffde57;border:2px solid #19130c;box-shadow:0 0 0 1px white;transform:translate(-50%,-50%)';
-document.body.append(deliveryCue);
+deliveryCue.style.cssText = 'position:fixed;z-index:9;pointer-events:none;width:14px;height:14px;border-radius:50%;background:#ffde57;border:2px solid #19130c;box-shadow:0 0 0 1px white;transform:translate(-50%,-50%)';
+const timingRing = document.createElement('div');
+timingRing.id = 'timing-ring';
+timingRing.hidden = true;
+timingRing.setAttribute('aria-hidden', 'true');
+timingRing.style.cssText = 'position:fixed;z-index:9;pointer-events:none;border-radius:50%;border:4px solid white;transform:translate(-50%,-50%)';
+document.body.append(deliveryCue, timingRing);
+
+const SWING_TIME = 0.12;   // s from swipe to bat on ball
+const SWIPE_TRAVEL = 0.03; // s for a finger to cover the 40px that starts the swing
 const deliveryProjection = new THREE.Vector3();
 function updateDeliveryCue() {
   deliveryCue.hidden = true;
-  if (State.phase !== Phases.FLIGHT || !ballMesh.visible) return;
+  timingRing.hidden = true;
+  const live = [Phases.FLIGHT, Phases.CONTACT, Phases.CHASE].includes(State.phase);
+  if (!live || !ballMesh.visible) return;
   camera.updateMatrixWorld();
+  const dist = camera.position.distanceTo(ballMesh.position);
   const p = deliveryProjection.copy(ballMesh.position).project(camera);
   if (!(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1)) return;
   const rect = renderer.domElement.getBoundingClientRect();
-  deliveryCue.style.left = `${rect.left + (p.x + 1) * rect.width / 2}px`;
-  deliveryCue.style.top = `${rect.top + (1 - p.y) * rect.height / 2}px`;
-  deliveryCue.hidden = false;
+  const left = `${rect.left + (p.x + 1) * rect.width / 2}px`;
+  const top = `${rect.top + (1 - p.y) * rect.height / 2}px`;
+  const ballPx = ball.radius * 2 / dist * (rect.height / 2) / Math.tan(camera.fov * Math.PI / 360);
+  if (ballPx < 14) {
+    deliveryCue.style.left = left;
+    deliveryCue.style.top = top;
+    deliveryCue.hidden = false;
+  }
+
+  // Ring: only until the player swings
+  if (State.phase !== Phases.FLIGHT || batter.state !== BatterState.BACKLIFT) return;
+  const toSwipe = timeToBat(ball) - SWING_TIME - SWIPE_TRAVEL;
+  const size = Math.max(ballPx, 18) + 12 + 170 * Math.max(0, Math.min(1, toSwipe / 0.75));
+  timingRing.style.left = left;
+  timingRing.style.top = top;
+  timingRing.style.width = timingRing.style.height = `${size}px`;
+  const now = toSwipe <= 0.09; // a swipe from here on is well timed
+  timingRing.style.borderColor = now ? '#ffd700' : 'rgba(255,255,255,.85)';
+  timingRing.style.boxShadow = now ? '0 0 22px 6px rgba(255,215,0,.85)' : '0 0 0 1px rgba(0,0,0,.4)';
+  timingRing.hidden = false;
 }
 
 // Ball trail (for sweet hits)
@@ -300,101 +330,73 @@ let trailIndex = 0;
 // ===== BATTER MESH (first-person: gloves, bat, pads) =====
 const batterGroup = new THREE.Group();
 
-// Bat
-const batGeo = new THREE.BoxGeometry(0.108, 0.022, 0.965);
-const batMat = new THREE.MeshStandardMaterial({ color: '#c9a86c', roughness: 0.6 });
-const batMesh = new THREE.Mesh(batGeo, batMat);
-batMesh.castShadow = true;
+// Bat: the group's origin is the hands, and the blade hangs along -y
+const batMesh = new THREE.Group();
+const blade = new THREE.Mesh(
+  new THREE.BoxGeometry(0.108, 0.56, 0.045),
+  new THREE.MeshStandardMaterial({ color: '#d9b877', roughness: 0.6 })
+);
+blade.position.y = -0.43;
+const handle = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8),
+  new THREE.MeshStandardMaterial({ color: '#22313f', roughness: 0.8 })
+);
+batMesh.add(blade, handle);
+[0.06, -0.06].forEach(y => {
+  const glove = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 12, 10),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 })
+  );
+  glove.position.y = y;
+  batMesh.add(glove);
+});
+batMesh.traverse(o => { o.castShadow = true; });
 batterGroup.add(batMesh);
-
-// Gloves
-function createGlove(side) {
-  const geo = new THREE.SphereGeometry(0.06, 8, 8);
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  return mesh;
-}
-const gloveL = createGlove('L');
-const gloveR = createGlove('R');
-batterGroup.add(gloveL);
-batterGroup.add(gloveR);
-
-// Pads (visible when looking down)
-const padGeo = new THREE.BoxGeometry(0.25, 0.4, 0.06);
-const padMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
-const padL = new THREE.Mesh(padGeo, padMat);
-const padR = new THREE.Mesh(padGeo, padMat);
-padL.castShadow = true;
-padR.castShadow = true;
-batterGroup.add(padL);
-batterGroup.add(padR);
 
 scene.add(batterGroup);
 
 // ===== BOWLER MESH =====
+// A jointed figure facing the batter. Each limb is a group that turns at its joint.
+const BOWLER_START_Z = -25, BOWLER_CREASE_Z = -19.2;
 const bowlerGroup = new THREE.Group();
 function createBowler() {
-  const limbGeo = new THREE.CapsuleGeometry(0.08, 0.35, 4, 8);
-  const limbMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
-  const torsoGeo = new THREE.CapsuleGeometry(0.15, 0.4, 4, 8);
-  const headGeo = new THREE.SphereGeometry(0.12, 12, 12);
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffe8d0', roughness: 0.8 });
-  
-  // Simplified: just show key parts
-  const parts = {};
-  
-  // Torso
-  parts.torso = new THREE.Mesh(torsoGeo, mat);
-  parts.torso.castShadow = true;
-  bowlerGroup.add(parts.torso);
-  
-  // Head
-  parts.head = new THREE.Mesh(headGeo, mat);
-  parts.head.position.y = 0.55;
-  parts.head.castShadow = true;
-  bowlerGroup.add(parts.head);
-  
-  // Arms (upper + lower)
-  ['L', 'R'].forEach(side => {
-    const sign = side === 'L' ? -1 : 1;
-    const upper = new THREE.Mesh(limbGeo, mat);
-    upper.position.set(sign * 0.2, 1.4, 0);
-    upper.castShadow = true;
-    parts[`upperArm${side}`] = upper;
-    bowlerGroup.add(upper);
-    
-    const lower = new THREE.Mesh(limbGeo, mat);
-    lower.position.set(sign * 0.2, 0.9, 0);
-    lower.castShadow = true;
-    parts[`lowerArm${side}`] = lower;
-    bowlerGroup.add(lower);
-    
-    // Hand
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mat);
-    hand.position.set(sign * 0.2, 0.6, 0);
-    hand.castShadow = true;
-    parts[`hand${side}`] = hand;
-    bowlerGroup.add(hand);
-  });
-  
-  // Legs
-  ['L', 'R'].forEach(side => {
-    const sign = side === 'L' ? -1 : 1;
-    const upper = new THREE.Mesh(limbGeo, mat);
-    upper.position.set(sign * 0.1, 0.6, 0);
-    upper.castShadow = true;
-    parts[`upperLeg${side}`] = upper;
-    bowlerGroup.add(upper);
-    
-    const lower = new THREE.Mesh(limbGeo, mat);
-    lower.position.set(sign * 0.1, 0.1, 0);
-    lower.castShadow = true;
-    parts[`lowerLeg${side}`] = lower;
-    bowlerGroup.add(lower);
-  });
-  
-  bowlerGroup.position.set(0, 0, -19.0);
+  const kit = new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.7 });
+  const skin = new THREE.MeshStandardMaterial({ color: '#b9825a', roughness: 0.8 });
+  const segment = (parent, x, y, len, radius, mat) => {
+    const joint = new THREE.Group();
+    joint.position.set(x, y, 0);
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, len - radius, 4, 8), mat);
+    mesh.position.y = -len / 2;
+    mesh.castShadow = true;
+    joint.add(mesh);
+    parent.add(joint);
+    return joint;
+  };
+
+  const torso = new THREE.Group();
+  torso.position.y = 0.92;
+  bowlerGroup.add(torso);
+  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.32, 4, 10), kit);
+  chest.position.y = 0.3;
+  chest.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), skin);
+  head.position.y = 0.77;
+  head.castShadow = true;
+  torso.add(chest, head);
+
+  const parts = { torso };
+  // Facing the batter, the bowler's right is at -x
+  for (const [side, x] of [['R', -1], ['L', 1]]) {
+    parts[`arm${side}`] = segment(torso, x * 0.23, 0.55, 0.32, 0.055, kit);
+    parts[`fore${side}`] = segment(parts[`arm${side}`], 0, -0.32, 0.34, 0.045, skin);
+    parts[`leg${side}`] = segment(bowlerGroup, x * 0.1, 0.92, 0.46, 0.08, kit);
+    parts[`shin${side}`] = segment(parts[`leg${side}`], 0, -0.46, 0.46, 0.065, kit);
+  }
+  parts.hand = new THREE.Object3D();
+  parts.hand.position.y = -0.36;
+  parts.foreR.add(parts.hand);
+  bowlerGroup.position.set(0, 0, BOWLER_START_Z);
+  scene.add(bowlerGroup);
   return parts;
 }
 const bowlerParts = createBowler();
@@ -447,14 +449,25 @@ function onSwingCommit(data) {
   audio.playWhoosh();
 }
 
+function onSwingRefine(direction, power) {
+  if (State.phase === 'flight') batter.refineSwing(direction, power);
+}
+
+// The view the player chose. The chase camera takes over during a hit, and the
+// next ball goes back to this one.
+let playerView = CameraMode.FIRST;
+function showPlayerView() {
+  cameraSystem.setMode(playerView);
+  cameraSystem.setHelmetVisible(State.helmetOn && playerView === CameraMode.FIRST);
+}
+
 function onViewToggle() {
-  const modes = [CameraMode.FIRST, CameraMode.CLASSIC];
-  const current = modes.indexOf(cameraSystem.mode);
-  cameraSystem.setMode(modes[(current + 1) % modes.length]);
+  playerView = playerView === CameraMode.FIRST ? CameraMode.CLASSIC : CameraMode.FIRST;
+  if (cameraSystem.mode !== CameraMode.CHASE) showPlayerView();
   updateViewButton();
 }
 
-const input = new InputManager(canvas, onSwingCommit, onViewToggle);
+const input = new InputManager(canvas, onSwingCommit, onViewToggle, onSwingRefine);
 
 // ===== UI ELEMENTS =====
 const startScreen = document.getElementById('startScreen');
@@ -479,30 +492,24 @@ function createViewToggleBtn() {
   const btn = document.createElement('button');
   btn.id = 'viewToggle';
   btn.className = 'btn';
-  btn.style.cssText = 'position:fixed;bottom:80px;right:14px;z-index:20;padding:10px 16px;font-size:12px';
+  btn.style.cssText = 'position:fixed;top:92px;bottom:auto;left:auto;right:14px;z-index:12;padding:8px 12px;font-size:11px';
   btn.textContent = 'CLASSIC VIEW';
   document.body.appendChild(btn);
   return btn;
 }
 
 function updateViewButton() {
-  viewToggleBtn.textContent = cameraSystem.mode === CameraMode.FIRST ? 'CLASSIC VIEW' : 'HELMET VIEW';
+  viewToggleBtn.textContent = playerView === CameraMode.FIRST ? 'CLASSIC VIEW' : 'HELMET VIEW';
 }
 
-// ===== TIMING RING (teaching aid) =====
-const timingRing = document.createElement('div');
-timingRing.id = 'timing-ring';
-timingRing.style.cssText = `
-  position: fixed; pointer-events: none; z-index: 8;
-  width: 80px; height: 80px; border-radius: 50%;
-  border: 3px solid #ffd700; box-shadow: 0 0 20px rgba(255,215,0,0.6);
-  transform: translate(-50%, -50%); display: none;
-  transition: width 0.05s, height 0.05s, border-color 0.1s;
-`;
-document.body.appendChild(timingRing);
+// ===== TIMING FEEDBACK (PERFECT / EARLY / LATE) =====
+const feedbackEl = document.createElement('div');
+feedbackEl.id = 'timingFeedback';
+document.body.appendChild(feedbackEl);
 
 // ===== GAME LOGIC =====
 let lastTime = 0;
+let loopRunning = false;
 let hitStopTimer = 0;
 let hitStopDuration = 0;
 
@@ -526,9 +533,11 @@ function startMatch() {
   rngSeed = State.seed || 1;
   lastStakesTier = 0;
   State.phase = Phases.GUARD;
-  showMessage('Guard', 1000);
   nextBall();
-  animate(0);
+  if (!loopRunning) {
+    loopRunning = true;
+    requestAnimationFrame(animate);
+  }
 }
 
 function nextBall() {
@@ -540,6 +549,7 @@ function nextBall() {
   State.replaySamples = null;
   replayBtn.classList.add('hidden');
   State.phase = Phases.GUARD;
+  showPlayerView();
   ballMesh.visible = false;
   trailLine.geometry.setDrawRange(0, 0);
   trailIndex = 0;
@@ -560,9 +570,9 @@ function nextBall() {
 
   fielderMeshes.forEach(f => { f.targetPos = null; });
   if (State.balls === 0) {
-    showMessage('Swipe where you want to hit it', 2200);
+    showMessage('Swipe when the ring closes on the ball', 2600);
   } else if (State.balls === 1) {
-    showMessage('Watch the ring — swing when it glows gold', 2000);
+    showMessage('Swipe towards where you want to hit it', 2600);
   } else {
     showMessage(`Ball ${State.balls + 1}`, 800);
   }
@@ -575,6 +585,17 @@ function nextBall() {
       audio.playFootsteps();
     }
   });
+}
+
+// The physics releases the ball lower than the drawn hand. Blend the drawn ball
+// from the hand onto its real path over the first quarter second.
+const releaseOffset = new THREE.Vector3();
+function placeBallMesh() {
+  ballMesh.position.copy(ball.pos);
+  if (State.phase === Phases.FLIGHT) {
+    const left = 1 - (performance.now() / 1000 - State.releaseTime) / 0.25;
+    if (left > 0) ballMesh.position.addScaledVector(releaseOffset, left);
+  }
 }
 
 function releaseBall() {
@@ -591,6 +612,7 @@ function releaseBall() {
   State.releaseTime = performance.now() / 1000;
   State.ballStartTime = State.releaseTime;
   State.trajectory = [{ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }];
+  bowlerParts.hand.getWorldPosition(releaseOffset).sub(ball.pos);
   batter.startBacklift(State.releaseTime);
 
   // Highlight ball at release
@@ -602,10 +624,8 @@ function releaseBall() {
 }
 
 function updateBall(dt) {
-  if (State.phase !== Phases.FLIGHT && State.phase !== Phases.CHASE) return;
-
   stepBall(ball, dt);
-  ballMesh.position.set(ball.pos.x, ball.pos.y, ball.pos.z);
+  placeBallMesh();
 
   // Record trajectory for replay
   if (State.trajectory && State.trajectory.length < 600) {
@@ -644,6 +664,8 @@ function updateBall(dt) {
     return;
   }
 
+  if (State.phase !== Phases.CHASE) return; // just hit: still in the batter's view
+
   // ===== CHASE =====
 
   // Catch: in the air, dropping, a fielder underneath it
@@ -669,7 +691,7 @@ function updateBall(dt) {
 
 // When the ball reaches the bat, worked out from where it is now.
 function idealContactTime() {
-  return performance.now() / 1000 + (CFG.contactZ - ball.pos.z) / Math.max(0.1, ball.vel.z);
+  return performance.now() / 1000 + timeToBat(ball);
 }
 
 function checkContact(dt) {
@@ -685,7 +707,6 @@ function resolveContact() {
       if (!State.missAnnounced) {
         State.missAnnounced = true;
         showTimingFeedback(batFace.timingError, 'miss');
-        showMessage('MISS', 700);
       }
       return;
     }
@@ -694,17 +715,6 @@ function resolveContact() {
     // Contact occurred!
     State.phase = Phases.CONTACT;
     State.hitInfo = batFace;
-
-    // Assertion: bat face must be at the ball on contact frame (sweet hit < 8cm)
-    const batPos = batter.getBatPosition();
-    const contactDist = Math.hypot(
-      batPos.x - ball.pos.x,
-      batPos.y - ball.pos.y,
-      batPos.z - ball.pos.z
-    );
-    if (batFace.quality === 'sweet' && contactDist > 0.08) {
-      console.warn(`Contact distance ${(contactDist*100).toFixed(1)}cm exceeds 8cm threshold`);
-    }
 
     // Calculate ball exit velocity
     const exitVel = exitVelocity(batFace, ball.vel);
@@ -953,17 +963,23 @@ function resetStumps() {
   stumpsGroup.rotation.set(0, 0, 0);
 }
 
+let messageTimer = null;
 function showMessage(text, duration) {
   msgEl.textContent = text;
   msgEl.classList.add('show');
-  setTimeout(() => msgEl.classList.remove('show'), duration);
+  clearTimeout(messageTimer);
+  if (duration) messageTimer = setTimeout(() => msgEl.classList.remove('show'), duration);
 }
 
+let feedbackTimer = null;
 function showTimingFeedback(errorMs, quality) {
-  const colors = { sweet: '#ffd700', good: '#2aff8b', ok: '#ffb703', poor: '#ff4444', edge: '#ff8800', miss: '#888' };
-  timingRing.style.borderColor = colors[quality] || colors.miss;
-  timingRing.style.display = 'block';
-  setTimeout(() => { timingRing.style.display = 'none'; }, 1000);
+  const colors = { sweet: '#ffd700', good: '#2aff8b', ok: '#ffb703', miss: '#ff7a7a' };
+  const side = errorMs < 0 ? 'EARLY' : 'LATE';
+  feedbackEl.textContent = { sweet: 'PERFECT', good: `GOOD · a bit ${side.toLowerCase()}`, ok: side, miss: `TOO ${side}` }[quality];
+  feedbackEl.style.color = colors[quality];
+  feedbackEl.classList.add('show');
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => feedbackEl.classList.remove('show'), 1100);
 }
 
 let lastStakesTier = 0;
@@ -1010,99 +1026,64 @@ function updateUI() {
   bestEl.textContent = `BEST ${State.best}`;
   wktsEl.textContent = `${State.wkts}/${State.maxWickets} WKTS`;
 
-  // Timing ring: shrinking teaching aid on the ball during flight (balls 1-6 only)
-  const showRing = State.phase === Phases.FLIGHT && State.balls < 6;
-  if (showRing && ball) {
-    const rect = canvas.getBoundingClientRect();
-    const vec = new THREE.Vector3(ball.pos.x, ball.pos.y, ball.pos.z).project(camera);
-    const x = (vec.x * 0.5 + 0.5) * rect.width;
-    const y = (-vec.y * 0.5 + 0.5) * rect.height;
-
-    // Shrink as ball approaches contact zone
-    const contactAt = idealContactTime();
-    const timeToContact = Math.max(0, contactAt - performance.now() / 1000);
-    const totalFlight = Math.max(0.01, contactAt - State.ballStartTime);
-    const progress = 1 - timeToContact / totalFlight; // 0 = release, 1 = contact
-
-    // Ring shrinks from 2.9x to 0.34x ball radius as it approaches contact
-    const shrink = 2.9 + 2.6 * progress;
-    const ballScreenR = Math.max(4, (ball.radius * 0.019) * rect.width * shrink); // approximate screen radius
-    const ringSize = ballScreenR * 2;
-
-    timingRing.style.width = ringSize + 'px';
-    timingRing.style.height = ringSize + 'px';
-    timingRing.style.left = (x - ringSize / 2) + 'px';
-    timingRing.style.top = (y - ringSize / 2) + 'px';
-
-    // Gold when in sweet window (last ~15% of flight)
-    const inSweet = progress > 0.85;
-    timingRing.style.borderColor = inSweet ? '#ffd700' : '#9dffb8';
-    timingRing.style.display = 'block';
-  } else {
-    timingRing.style.display = 'none';
-  }
 }
 
+const BAT_DOWN = new THREE.Vector3(0, -1, 0);
+const batDir = new THREE.Vector3();
 function updateBatterVisual() {
-  const batPos = batter.getBatPosition();
-  const batRot = batter.getBatRotation();
-  
-  batMesh.position.set(batPos.x, batPos.y, batPos.z);
-  batMesh.rotation.set(batRot.x, batRot.y, batRot.z);
-  
-  // Gloves at hands
-  const handL = batter.getHandPosition('L');
-  const handR = batter.getHandPosition('R');
-  gloveL.position.set(handL.x, handL.y, handL.z);
-  gloveR.position.set(handR.x, handR.y, handR.z);
-  
-  // Pads
-  padL.position.set(-0.25, 0.6, -1.1);
-  padR.position.set(0.25, 0.6, -1.1);
-  padL.visible = cameraSystem.mode === CameraMode.FIRST && batRot.x < -0.2;
-  padR.visible = cameraSystem.mode === CameraMode.FIRST && batRot.x < -0.2;
+  const pose = batPose(batter, ball.pos, CFG.contactZ);
+  batMesh.position.copy(pose.hands);
+  batMesh.quaternion.setFromUnitVectors(BAT_DOWN, batDir.copy(pose.dir));
 }
 
 function updateBowlerVisual() {
-  const joints = bowler.joints;
-  
-  // Torso
-  bowlerParts.torso.rotation.set(joints.spine.x, joints.spine.y, joints.spine.z);
-  bowlerParts.torso.position.y = 1.0 + Math.sin(joints.spine.x) * 0.1;
-  
-  // Head
-  bowlerParts.head.position.y = 1.7;
-  
-  // Arms
-  ['L', 'R'].forEach(side => {
-    const sign = side === 'L' ? -1 : 1;
-    const sh = joints[`shoulder${side}`];
-    const el = joints[`elbow${side}`];
-    const wr = joints[`wrist${side}`];
-    
-    // Upper arm
-    bowlerParts[`upperArm${side}`].rotation.set(sh.x, sh.y, sh.z);
-    bowlerParts[`upperArm${side}`].position.set(sign * 0.2, 1.4, 0);
-    
-    // Lower arm
-    bowlerParts[`lowerArm${side}`].rotation.set(el.x, 0, 0);
-    
-    // Hand
-    const handPos = bowler.getHandPosition();
-    if (side === 'R') {
-      bowlerParts.handR.position.copy(handPos);
-    }
-  });
-  
-  // Legs
-  ['L', 'R'].forEach(side => {
-    const sign = side === 'L' ? -1 : 1;
-    const hip = joints[`hip${side}`];
-    const knee = joints[`knee${side}`];
-    
-    bowlerParts[`upperLeg${side}`].rotation.set(hip.x, 0, 0);
-    bowlerParts[`lowerLeg${side}`].rotation.set(knee.x, 0, 0);
-  });
+  const p = bowlerParts;
+  const t = bowler.t;
+  let run = 1, stride = 0, amount = 0, arm = 0, lean = 0;
+  const waiting = State.phase === Phases.GUARD || State.phase === Phases.RUNUP;
+  switch (bowler.state) {
+    case BowlerState.MARK:
+      run = waiting ? 0 : 1;
+      break;
+    case BowlerState.RUNUP:
+      run = Math.min(1, t / bowler.getRunupDuration());
+      stride = run * Math.PI * 7;
+      amount = 0.75;
+      lean = 0.15;
+      break;
+    case BowlerState.GATHER: // front foot out, bowling arm coming up from behind
+      stride = Math.PI / 2; amount = 0.6;
+      arm = 0.8 * Math.PI * (t / 0.25);
+      break;
+    case BowlerState.RELEASE: // over the top
+      stride = Math.PI / 2; amount = 0.6;
+      arm = Math.PI * (0.8 + 0.5 * (t / 0.15));
+      lean = 0.2;
+      break;
+    case BowlerState.FOLLOWTHROUGH:
+      amount = 0.6 * (1 - t / 0.8); stride = Math.PI / 2;
+      arm = Math.PI * (1.3 + 0.7 * Math.min(1, t / 0.4));
+      lean = 0.5 * (1 - t / 0.8);
+      break;
+  }
+  bowlerGroup.position.z = BOWLER_START_Z + (BOWLER_CREASE_Z - BOWLER_START_Z) * run;
+  const swing = Math.sin(stride) * amount;
+  p.torso.rotation.x = lean;
+  p.legL.rotation.x = -swing;
+  p.legR.rotation.x = swing;
+  p.shinL.rotation.x = Math.max(0, swing) * 0.4 + Math.max(0, -swing) * 1.2;
+  p.shinR.rotation.x = Math.max(0, -swing) * 0.4 + Math.max(0, swing) * 1.2;
+  const running = bowler.state === BowlerState.RUNUP;
+  p.armR.rotation.x = running ? -swing : arm;
+  p.armL.rotation.x = running ? swing : -Math.sin(Math.min(arm, Math.PI)) * 1.5;
+  p.foreR.rotation.x = running ? -1.2 : 0;
+  p.foreL.rotation.x = running ? -1.2 : -0.2;
+
+  // The ball sits in the bowling hand until it is released
+  if (waiting) {
+    bowlerGroup.updateMatrixWorld(true);
+    p.hand.getWorldPosition(ballMesh.position);
+  }
 }
 
 function fieldersTargetBall() {
@@ -1151,7 +1132,7 @@ function animate(time) {
   requestAnimationFrame(animate);
   
   // The hit pause freezes the game (dt = 0), so it must count down in real time.
-  const realDt = Math.min((time - lastTime) / 1000, 1/30);
+  const realDt = Math.max(0, Math.min((time - lastTime) / 1000, 1/30));
   const dt = hitStopTimer > 0 ? 0 : realDt;
   hitStopTimer = Math.max(0, hitStopTimer - realDt);
   lastTime = time;
@@ -1167,7 +1148,10 @@ function animate(time) {
   if (State.phase !== Phases.MENU && State.phase !== Phases.OVER && State.phase !== Phases.PAUSED) {
     runTimers();
     // Bowler
-    const handPos = bowler.update(dt, performance.now() / 1000 - State.ballStartTime);
+    // Bowls once, then waits at the crease until the next ball
+    if (bowler.state !== BowlerState.MARK || State.phase === Phases.GUARD || State.phase === Phases.RUNUP) {
+      bowler.update(dt, performance.now() / 1000 - State.ballStartTime);
+    }
     
     // Release ball, once per delivery. The bowler's animation loops, so without the
     // phase check a second ball came out while a long hit was still being chased.
@@ -1176,7 +1160,7 @@ function animate(time) {
     }
     
     // Ball physics
-    if (State.phase === Phases.FLIGHT || State.phase === Phases.CHASE) {
+    if (State.phase === Phases.FLIGHT || State.phase === Phases.CONTACT || State.phase === Phases.CHASE) {
       updateBall(dt);
     }
     
@@ -1263,7 +1247,9 @@ const savedMuted = localStorage.getItem('cricfun3d_muted');
 if (savedMuted === 'true') audio.setMuted(true);
 
 const savedView = localStorage.getItem('cricfun3d_view');
-if (savedView) cameraSystem.setMode(savedView);
+if (savedView === CameraMode.CLASSIC) playerView = savedView;
+showPlayerView();
+updateViewButton();
 
 const savedHandedness = localStorage.getItem('cricfun3d_handedness');
 if (savedHandedness) State.handedness = savedHandedness;
@@ -1307,7 +1293,7 @@ closeSettingsBtn.addEventListener('click', (e) => {
   settingsOverlay.classList.add('hidden');
   // Save settings
   localStorage.setItem('cricfun3d_handedness', State.handedness);
-  localStorage.setItem('cricfun3d_view', cameraSystem.mode);
+  localStorage.setItem('cricfun3d_view', playerView);
   localStorage.setItem('cricfun3d_muted', audio.muted);
   // Apply helmet
   cameraSystem.setHelmetVisible(State.helmetOn && cameraSystem.mode === CameraMode.FIRST);

@@ -18,12 +18,15 @@
   #wkts{color:#ff7a90}
   #right{text-align:right;font-size:12px;color:#9fe0b8;line-height:1.5;margin-right:48px}
   #bottom{bottom:0;padding:0 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px}
-  #timing{width:min(72vw,340px);height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;position:relative}
+  #timing{display:none;width:min(72vw,340px);height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;position:relative}
   #timingFill{height:100%;width:0%;background:linear-gradient(90deg,#2aff8b,#b6ff3f);border-radius:99px}
   #timingPerfect{position:absolute;left:87%;top:0;bottom:0;width:6%;
     background:linear-gradient(180deg,#fff59a,#ffb703);box-shadow:0 0 12px rgba(255,213,74,.7)}
   #msg{font-weight:900;font-size:clamp(20px,7vw,40px);text-shadow:0 4px 24px rgba(0,0,0,.65);height:0;opacity:0;transition:opacity .18s}
+  #msg{padding:0 20px;text-align:center;line-height:1.15;margin-bottom:24px}
   #msg.show{height:auto;opacity:1}
+  #timingFeedback{position:fixed;left:0;right:0;top:22%;z-index:11;text-align:center;pointer-events:none;font-weight:900;font-size:26px;letter-spacing:1px;text-shadow:0 2px 12px rgba(0,0,0,.8);opacity:0;transition:opacity .12s}
+  #timingFeedback.show{opacity:1}
   #aim{position:fixed;inset:0;pointer-events:none;z-index:9}
   .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(circle at 50% 30%,rgba(20,50,35,.92),rgba(3,10,6,.97));
@@ -74,9 +77,9 @@
   <div id="loadStatus" role="status">Loading the 3D pitch…</div>
   <button class="btn" id="practiceBtn" style="background:rgba(157,255,184,.15);border:1px solid rgba(157,255,184,.3);color:#c9ffdb;margin-top:8px">PRACTICE MODE · Hand-eye & Decision</button>
   <div class="howto">
-    <div><b>SWIPE</b> — drag to aim, auto-commits at 40px. Direction = where you hit.</div>
-    <div><b>FAST/LONG</b> = lofted attack. <b>SHORT</b> = grounded. <b>TAP</b> = defensive block.</div>
-    <div><b>TIMING RING</b> — shrinks on ball (balls 1-6). Sweet spot = gold flash.</div>
+    <div><b>WHEN</b> — a ring closes on the ball. Swipe as it turns gold.</div>
+    <div><b>WHERE</b> — swipe towards where you want to hit it. Up = straight, right, left.</div>
+    <div><b>FAST</b> flick = big hit in the air. <b>GENTLE</b> swipe = along the ground. <b>TAP</b> = block.</div>
   </div>
 </div>
 
