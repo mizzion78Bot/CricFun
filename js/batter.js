@@ -1,5 +1,6 @@
 // batter.js - Batter backlift, shot animations, follow-through (pure logic)
 import { gradeTiming } from './timingGauge.js';
+import { chooseShot } from './shotChoice.js';
 
 // How high each shot sends the ball (radians above the ground)
 const SHOT_ELEVATION = { block: 0, drive: 0.06, cut: 0.1, pull: 0.1, sweep: 0.08, loft: 0.45 };
@@ -34,6 +35,12 @@ export class Batter {
     this.timingError = 0; // ms, negative = early, positive = late
     this.contactQuality = 'miss'; // 'sweet' | 'good' | 'ok' | 'poor' | 'miss'
     this.edge = false;
+    this.delivery = null; // what the batter has read of this ball, if anything
+    this.choice = null;   // the cricket shot that swipe meant against it
+    this.guard = 0;       // where they stand, metres across from middle
+    this.left = false;    // letting the ball go
+    this.evade = false;   // getting the head out of the way
+    this.leaveAmount = 0; this.evadeAmount = 0; // 0..1, for the drawing only
 
     // Bat geometry
     this.batLength = 0.965;
@@ -99,6 +106,17 @@ export class Batter {
 
     // Determine shot type from direction
     this.shotType = this.determineShotType(this.swingDirection, this.swingPower);
+    this.left = false; this.evade = false;
+    this.readShot();
+  }
+
+  // The bowler has let go: from here a swipe is judged against this ball.
+  face(delivery) { this.delivery = delivery; this.choice = null; }
+
+  readShot(late = false) {
+    if (!this.delivery) return;
+    this.choice = chooseShot({ direction: this.swingDirection, power: this.swingPower, hand: this.handedness, delivery: this.delivery, late });
+    this.shotType = this.choice.shotType;
   }
 
   // The finger keeps moving for a moment after the swing starts; follow it.
@@ -107,6 +125,7 @@ export class Batter {
     this.swingDirection = this.normalize(direction);
     this.swingPower = Math.max(this.swingPower, Math.min(1.5, power));
     this.shotType = this.determineShotType(this.swingDirection, this.swingPower);
+    this.readShot();
   }
 
   determineShotType(dir, power) {
@@ -127,6 +146,9 @@ export class Batter {
     this.t += dt;
     if (this.strokeAge >= 0) this.strokeAge += dt;
     if (this.releaseAge >= 0) this.releaseAge += dt;
+    const towards = (v, on, seconds) => Math.max(0, Math.min(1, v + (on ? dt : -dt) / seconds));
+    this.leaveAmount = towards(this.leaveAmount, this.left, 0.14);
+    this.evadeAmount = towards(this.evadeAmount, this.evade, 0.22);
 
     switch (this.state) {
       case BatterState.STANCE:
@@ -224,6 +246,7 @@ export class Batter {
     const actualContactTime = this.commitTime + 0.12;
     this.timingError = (actualContactTime - idealContactTime) * 1000; // ms
     this.contactQuality = gradeTiming(this.timingError / (1 + (this.timingAssist || 0)));
+    this.readShot(this.timingError > 40);
 
     // Early swings turn the body towards leg, late ones towards off
     this.joints.spine.z += this.timingError / 1000 * 0.5;
@@ -236,7 +259,7 @@ export class Batter {
     // Cross-bat to yorker raises edge chance
     const isCrossBat = this.shotType === ShotType.CUT || this.shotType === ShotType.PULL || this.shotType === ShotType.SWEEP;
     const isYorkerish = ballPos && ballPos.y < 0.5;
-    if (isCrossBat && isYorkerish && this.timingError > 80) {
+    if (isCrossBat && isYorkerish && this.timingError > 80 && !this.choice) {
       this.edge = true;
     }
 
@@ -257,7 +280,8 @@ export class Batter {
     // Early (negative error) drags the ball to leg, late slices it to off
     yaw -= this.timingError / 1000 * 1.3 * legSide;
 
-    const elevation = SHOT_ELEVATION[this.shotType];
+    // A smooth swipe stays down whatever the shot; a quick flick goes up.
+    const elevation = this.choice && this.swingPower >= 0.6 && this.shotType !== ShotType.BLOCK ? SHOT_ELEVATION.loft : SHOT_ELEVATION[this.shotType];
     return {
       x: Math.sin(yaw) * Math.cos(elevation),
       y: Math.sin(elevation),
@@ -405,6 +429,8 @@ export class Batter {
       shotType: this.shotType,
       power: this.swingPower,
       edge: this.edge,
+      choice: this.choice,
+      hand: this.handedness,
     };
   }
 
@@ -441,5 +467,6 @@ export class Batter {
     this.contactQuality = 'miss';
     this.edge = false;
     this.contactPending = false;
+    this.delivery = null; this.choice = null; this.left = false; this.evade = false; this.leaveAmount = 0; this.evadeAmount = 0;
   }
 }

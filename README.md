@@ -22,6 +22,11 @@ Open **http://localhost:8765**. For a phone on the same Wi-Fi, run `ipconfig get
 - **Batting:** swipe towards a gap. A quick flick lifts the ball; a gentle swipe keeps it down. Tap to defend. Right- and left-handed batting are supported.
 - **Bowling:** hold the pitch to run in, drag to move the target, release as the target's ring turns gold. Choose slow, medium or fast before starting the run-up. Wides add a run and are bowled again.
 - **Quick chase:** 24 off 12. **Practice:** ten deliveries, with shot/timing feedback. **Short chases:** 20 unlockable challenges with one to three stars. **Daily:** the same seeded deliveries for everyone on a UTC date, with a text result to copy.
+- Batting follows real choices: leave (don't touch), defend (tap) or play a shot (swipe). The ball's length and line, with your swipe, pick the shot. Off side and leg side swap for a left-hander, but the ball always goes where you swipe.
+- Leg before, caught behind, run-outs and good leaves are judged by the laws, with a small card showing where a close leg-before ball was going.
+- Safe runs happen by themselves. When another run is a real choice you tap Stay or Run; "I call" asks for every run. CricFun's own rule: you always face the next ball.
+- Helmet and cap are part of the 3D view. They never cover the ball before contact and never change the result.
+- Before each ball you can change guard or hold to see the field. A one-tap-skippable walk-in, an over card and a run map tell the story of the innings.
 - Settings include handedness, helmet rim, camera view, Reduce Motion, mute and Auto / Always / Off timing help. Auto help teaches the first six lifetime balls and fades with successful timing; two misses restore it.
 - Leaving the app pauses it. Tap to resume the exact phase. Tap during a result to skip the remaining wait. Replays are available after suitable deliveries.
 
@@ -54,6 +59,8 @@ The live site deploys from `main`. **Ask the owner before pushing, merging to `m
 | Scene, figures, equipment, sight cues | `js/scene.js` |
 | Screens and DOM references | `js/screens.js`, `css/game.css`, `index.html` |
 | Frame scheduling and 120 Hz clock | `js/loop.js`, `js/clock.js` |
+| Batting, dismissals and running rules | `js/shotChoice.js`, `js/dismissals.js`, `js/running.js`, `js/fieldPlay.js`, `js/bowlingPlan.js` |
+| Helmet and cap, cards and run map | `js/headgear.js`, `js/cards.js`, `js/runMap.js` |
 | Integration and controls | `js/main.js`, `js/input.js`, `js/bowlerControl.js` |
 | Pure match and delivery rules | `js/match.js`, `js/physics.js`, `js/bowler.js`, `js/delivery.js` |
 | Pure batting, pose, contact and practice | `js/batter.js`, `js/batPose.js`, `js/shotResult.js`, `js/practice.js` |

@@ -8,6 +8,9 @@ export const CameraMode = {
   CLASSIC: 'classic',
   CHASE: 'chase',
   BOWL: 'bowl',
+  RUN: 'run',     // looking up the pitch while running
+  SIDE: 'side',   // side-on at the crease for a close call
+  WALK: 'walk',   // walking out to bat
 };
 
 export class CameraSystem {
@@ -49,9 +52,8 @@ export class CameraSystem {
     this.eyeTarget = { ...this.fp.eye };
     this.lookTarget = { x: 0, y: 1.5, z: -19 };
     
-    // Helmet overlay (DOM)
-    this.helmetElement = null;
     this.helmetOn = true;
+    this.headgear = null; // what the scene should draw in front of the eyes
   }
 
   setMode(mode) {
@@ -60,9 +62,8 @@ export class CameraSystem {
       this.chase.from = { ...this.eyeTarget };
     }
     if (mode === CameraMode.BOWL && this.mode !== mode) this.bowl = null; // cut, don't glide
+    if (mode === CameraMode.RUN && this.mode !== mode) this.runYaw = null;
     this.mode = mode;
-    // Sync helmet visibility
-    this.setHelmetVisible(State.helmetOn && mode === CameraMode.FIRST);
   }
 
   update(dt, gameState, batter, bowler, ball) {
@@ -79,7 +80,25 @@ export class CameraSystem {
       case CameraMode.CHASE:
         this.updateChase(dt, gameState, ball);
         break;
+      case CameraMode.RUN:
+        this.updateRun(dt, gameState, ball);
+        break;
+      case CameraMode.SIDE: {
+        const z = gameState.closeEnd ?? -1.22;
+        this.eyeTarget = { x: 6.5, y: 1.25, z: z - 0.6 };
+        this.lookTarget = { x: 0, y: 0.75, z };
+        break;
+      }
+      case CameraMode.WALK: {
+        const p = gameState.walkProgress ?? 1, z = 0.35 + 54 * (1 - p) ** 1.25;
+        const bob = State.reduceMotion ? 0 : Math.abs(Math.sin(p * 34)) * 0.035 * (1 - p);
+        this.eyeTarget = { x: this.batterEye().x + 7 * (1 - p) ** 2, y: 1.8 + bob, z };
+        this.lookTarget = { x: 0, y: 1.3, z: Math.min(-19, z - 25) };
+        break;
+      }
     }
+    const inEyes = [CameraMode.FIRST, CameraMode.RUN, CameraMode.WALK].includes(this.mode);
+    this.headgear = !inEyes || State.phase === 'replay' ? null : State.helmetOn ? 'helmet' : 'cap';
     
     // Smooth camera to targets
     this.smoothCamera(dt);
@@ -88,13 +107,13 @@ export class CameraSystem {
 
   batterEye() {
     const e = this.fp.eye;
-    return { x: State.handedness === 'left' ? -e.x : e.x, y: e.y, z: e.z };
+    return { x: (State.handedness === 'left' ? -e.x : e.x) + (State.guardX || 0), y: e.y, z: e.z };
   }
 
   updateFirstPerson(dt, gameState, batter, bowler, ball) {
     const fp = this.fp;
     const eye = this.batterEye();
-    const pose = batPose(batter, ball.pos, -1, {reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length});
+    const pose = batPose(batter, ball.pos, -1, {reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length,headgear:State.helmetOn?'helmet':'cap'});
     if(!State.reduceMotion && batter.contactQuality==='sweet' && batter.strokeAge>0.12 && batter.strokeAge<0.26) {
       eye.y+=Math.sin((batter.strokeAge-0.12)/0.14*Math.PI*2)*0.012;
     }
@@ -109,12 +128,14 @@ export class CameraSystem {
     // comes in, which keeps the pitch in the picture; after a hit it turns freely.
     let target = null, maxYaw = 0.9, maxUp = 0.3;
     if (gameState.phase === 'guard' || gameState.phase === 'runup') {
-      target = { x: 0, y: 1.3, z: -19 };
+      target = { x: gameState.bowlerX || 0, y: 1.3, z: -19 };
     } else if (gameState.phase === 'flight') {
       target = ball.pos;
     } else if (gameState.phase === 'contact') {
       target = batter.strokeAge<0.27 ? batter.contactPoint : ball.pos; maxYaw = 2.2; maxUp = 0.7;
     }
+    // A wicket: the head drops for a quiet second.
+    if (gameState.phase === 'result' && gameState.outAt != null && !State.reduceMotion) target = { x: eye.x, y: 0.1, z: eye.z - 2.2 };
     if (target) {
       const dx = target.x - eye.x, dz = eye.z - target.z; // the bowler is at -z
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -165,6 +186,23 @@ export class CameraSystem {
     }
     this.eyeTarget = { ...this.bowl.eye };
     this.lookTarget = { ...this.bowl.look };
+  }
+
+  // Your own eyes as you run: mostly at the far crease, with a glance at the ball.
+  updateRun(dt, gameState, ball) {
+    const r = gameState.runner || { x: 0, z: -1.22, to: -18.9, moving: false };
+    const bob = r.moving && !State.reduceMotion ? Math.abs(Math.sin(r.steps * Math.PI)) * 0.05 : 0;
+    const eye = { x: r.x, y: 1.68 + bob, z: r.z };
+    const ahead = { x: r.x * 0.5, y: 0.9, z: r.to + Math.sign(r.to - r.z || -1) * 3 };
+    const want = Math.atan2(ahead.x - eye.x, eye.z - ahead.z);
+    const ballYaw = Math.atan2(ball.pos.x - eye.x, eye.z - ball.pos.z);
+    const turn = Math.atan2(Math.sin(ballYaw - want), Math.cos(ballYaw - want));
+    const yaw = want + Math.max(-0.45, Math.min(0.45, turn)) * 0.6;
+    if (this.runYaw === undefined || this.runYaw === null) this.runYaw = yaw;
+    const step = Math.atan2(Math.sin(yaw - this.runYaw), Math.cos(yaw - this.runYaw));
+    this.runYaw += step * (1 - Math.exp(-dt * 7));
+    this.eyeTarget = eye;
+    this.lookTarget = { x: eye.x + Math.sin(this.runYaw) * 10, y: eye.y - 1.0, z: eye.z - Math.cos(this.runYaw) * 10 };
   }
 
   updateChase(dt, gameState, ball) {
@@ -242,36 +280,7 @@ export class CameraSystem {
     };
   }
 
-  // Check if ball's projected screen position crosses the helmet grille bars
-  // Grille bars are in the lower third of the screen; ball must not pass through them
-  ballCrossesGrille(ballPos, width, height) {
-    if (!this.helmetOn || !ballPos) return false;
-    const screen = this.projectToScreen(ballPos, width, height);
-    // Grille occupies lower third (from 66% to 100% height)
-    // Bars at approximately 28-30% and 33-35% from top (lower third area)
-    const grilleTop = height * 0.60;
-    if (screen.y < grilleTop) return false; // Ball above grille area
-    // Ball is in grille zone — check if it's within the horizontal centre where bars are
-    return screen.x > width * 0.30 && screen.x < width * 0.70;
-  }
-
-  // Helmet grille overlay (DOM/SVG)
-  createHelmetOverlay(container) {
-    if (this.helmetElement) return;
-    
-    this.helmetElement = document.createElement('div');
-    this.helmetElement.id = 'helmet-overlay';
-    this.helmetElement.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:8;background:linear-gradient(#07171055,transparent 5%);box-shadow:inset 14px 0 28px -26px #071710,inset -14px 0 28px -26px #071710';
-    this.helmetElement.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;opacity:.22"><path d="M0 82 Q8 87 25 88 M75 88 Q92 87 100 82 M0 94 Q9 96 22 96 M78 96 Q91 96 100 94" fill="none" stroke="#14281f" stroke-width=".6"/></svg>';
-    container.appendChild(this.helmetElement);
-  }
-
-  setHelmetVisible(on) {
-    this.helmetOn = on;
-    if (this.helmetElement) {
-      this.helmetElement.style.display = on ? 'block' : 'none';
-    }
-  }
+  setHelmetVisible(on) { this.helmetOn = on; }
 
   lerp(a, b, t) { return a + (b - a) * t; }
   easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }

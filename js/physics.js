@@ -88,7 +88,7 @@ export function timeToBat(ball) {
 // Ball velocity off the bat. batFace.normal is the unit direction of the shot.
 export function exitVelocity(batFace, incomingVel) {
   const qualityMult = { sweet: 1.0, good: 0.85, ok: 0.65, poor: 0.4 }[batFace.quality] || 0;
-  const rebound = 0.3 * Math.hypot(incomingVel.x, incomingVel.y, incomingVel.z);
+  const rebound = (batFace.soft ? 0.09 : 0.3) * Math.hypot(incomingVel.x, incomingVel.y, incomingVel.z);
   const speed = CFG.MAX_EXIT * batFace.power * qualityMult + rebound;
   const n = batFace.normal;
   return {

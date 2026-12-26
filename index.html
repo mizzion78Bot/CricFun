@@ -8,7 +8,7 @@
 <title>CricFun 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/game.css?v=real1">
+<link rel="stylesheet" href="css/game.css?v=real2">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -34,18 +34,24 @@
   <button class="mode-btn" id="dailyBtn"><span>Daily chase<small>A fresh challenge. The same balls for everyone.</small></span></button>
   <div class="mode-choices"><button class="mode-btn" id="quickBtn">Quick chase</button><button class="mode-btn" id="practiceBtn">Find your touch</button></div>
   <button class="mode-btn" id="challengesBtn">20 chases &amp; your record →</button>
-  <div class="howto"><b>Swipe</b> to place it. <b>Flick</b> to lift it. <b>Tap</b> to defend.<br>Watch the hand. Pick your moment.</div>
+  <div class="howto"><b>Swipe</b> to place it. <b>Flick</b> to lift it. <b>Tap</b> to defend. <button id="helpBtn">How to play</button></div>
 </div>
 
 <div class="overlay hidden" id="endScreen">
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <h1 id="endTitle">Innings Over</h1>
   <div id="endStats"></div>
+<div id="runMapBox" class="hidden"><canvas id="runMap" width="240" height="240" aria-label="Where your runs went"></canvas><div><p id="bestShot"></p><p id="matchTip"></p></div></div>
 <div id="nextGoal"></div>
   <button class="btn" id="againBtn">PLAY AGAIN</button>
   <button class="mode-btn" id="nextBtn">NEXT CHASE</button>
   <button class="mode-btn hidden" id="shareBtn">COPY DAILY RESULT</button>
 </div>
+
+<div id="creaseControls" class="hidden"><button id="guardBtn">Guard: middle</button><button id="fieldBtn">Hold to see field</button></div>
+<div id="runCall" class="hidden" role="group" aria-label="Call the run"><div id="partnerSign"></div><button id="runStay">Stay</button><button id="runGo">Run 2</button></div>
+<div id="ballPath" hidden></div>
+<div id="overCard" class="hidden"><small>END OF THE OVER</small><strong id="overScore"></strong><p id="overPartnership"></p><p id="overFact"></p></div>
 
 <button class="btn hidden" id="replayBtn">▶ REPLAY</button>
 
@@ -65,6 +71,15 @@
  <label>Running<select id="profile-running"><option value="help">Help me</option><option value="manual">I call</option></select></label></div></details>
  <button class="btn" id="profileWalk">WALK OUT TO BAT</button><button class="mode-btn" id="profileTrial">Try one ball first</button>
 </div>
+<div class="overlay hidden" id="helpOverlay" role="dialog" aria-label="How to play"><h1>How to play</h1><div class="help-list">
+<p><b>Leave, defend or attack.</b> Don’t touch and you leave the ball. Tap to defend. Swipe to play a shot.</p>
+<p><b>Smooth stays down, quick goes up.</b> A gentle swipe runs along the ground. A fast flick goes in the air.</p>
+<p><b>The ball picks the shot.</b> Your feet move by themselves. Drive the full ones, cut or pull the short ones.</p>
+<p><b>Off side</b> is right for a right-hander and left for a left-hander. The ball always goes where you swipe.</p>
+<p><b>Running.</b> Safe runs happen by themselves. When another run is a real choice, tap Stay or Run. To call every run, choose “I call” in Change.</p>
+<p><b>CricFun rule:</b> you always face the next ball, even after a single.</p>
+<p><b>Real pace</b> sends balls at true fast-bowling speed. It is hard, and only for practice.</p></div>
+<button class="mode-btn" id="realPaceBtn">Practise against real pace</button><button class="btn" id="closeHelp">GOT IT</button></div>
 <!-- Settings overlay -->
 <div class="overlay hidden" id="settingsOverlay">
   <button class="mode-btn" id="settingsBatter">Batter &amp; controls →</button><p id="profilePending"></p>
@@ -73,7 +88,7 @@
     <button type="button" role="switch" aria-checked="false" aria-label="Left-handed batting" class="settings-toggle" id="handednessToggle"><span class="knob"></span></button>
   </div>
   <div class="settings-row">
-    <span class="settings-label">Helmet rim</span>
+    <span class="settings-label">Helmet</span>
     <button type="button" role="switch" aria-checked="false" aria-label="Helmet overlay" class="settings-toggle" id="helmetToggle"><span class="knob"></span></button>
   </div>
   <div class="settings-row">
@@ -102,6 +117,6 @@ window.cricfunLoadFailed = function () {
 window.addEventListener('error', window.cricfunLoadFailed, true);
 window.setTimeout(window.cricfunLoadFailed, 12000);
 </script>
-<script type="module" src="js/main.js?v=real1"></script>
+<script type="module" src="js/main.js?v=real2"></script>
 </body>
 </html>

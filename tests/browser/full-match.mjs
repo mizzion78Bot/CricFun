@@ -347,6 +347,12 @@ describe('dependable phone game', () => {
 });
 
 
+// A touch tap straight after fake-clock swipes can arrive without its click on some
+// computers, so check the button can be seen, then send the click itself.
+async function takeTheBall({page}) {
+  await page.locator('#bowlBtn').waitFor({state:'visible'});
+  await page.locator('#bowlBtn').dispatchEvent('click');
+}
 async function bowlBall(game,{dx=0,dy=0,hold=1450}={}) {
   const {page,touch}=game;
   assert.equal((await look(page)).phase,'guard');
@@ -366,7 +372,7 @@ describe('player bowling and two innings on a phone',()=>{
     assert.equal(await g.page.locator('#inningsOverlay').isVisible(),true);
     const target=await g.page.evaluate(()=>window.__cricfun.match.target);
     assert.equal(target,(await look(g.page)).runs+1);
-    await g.page.locator('#bowlBtn').tap();
+    await takeTheBall(g);
     assert.equal((await look(g.page)).innings,'bowl');
     await g.page.clock.runFor(100);
     assert.equal((await look(g.page)).view,'bowl');
@@ -383,7 +389,7 @@ describe('player bowling and two innings on a phone',()=>{
   it('a short touch cancels the run-up; pause and settings resume a held bowling run-up',async()=>{
     const g=await openGame({mode:'match'});
     await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(2);});
-    await g.page.clock.runFor(2100);await g.page.locator('#bowlBtn').tap();
+    await g.page.clock.runFor(2100);await takeTheBall(g);
     await g.touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:520}]});
     await g.page.clock.runFor(100);
     await g.touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -404,7 +410,7 @@ describe('player bowling and two innings on a phone',()=>{
       for(let n=0;n<12;n++){
         await g.page.evaluate(r=>window.__cricfun.onRuns(r),batRuns);await g.page.clock.runFor(2010);
       }
-      assert.equal((await look(g.page)).phase,'innings');await g.page.locator('#bowlBtn').tap();
+      assert.equal((await look(g.page)).phase,'innings');await takeTheBall(g);
       for(let n=0;n<12 && (await look(g.page)).phase!=='over';n++){
         await g.page.evaluate(r=>window.__cricfun.onRuns(r),bowlRuns);await g.page.clock.runFor(2010);
       }
@@ -455,7 +461,7 @@ describe('chases, daily play and saved progress on a phone',()=>{
  });
  it('a full-match total over 29 is saved, and practice after bowling accepts a swipe',async()=>{
   const g=await openGame({mode:'match'});
-  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.runs=40;x.State.balls=11;x.onRuns(8);});await g.page.clock.runFor(2050);await g.page.locator('#bowlBtn').tap();
+  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.runs=40;x.State.balls=11;x.onRuns(8);});await g.page.clock.runFor(2050);await takeTheBall(g);
   await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(0);});await g.page.clock.runFor(2050);
   assert.equal(await g.page.evaluate(()=>window.__cricfun.progress.bestTotal),48);
   await g.page.evaluate(()=>window.__cricfun.State.gameMode='practice');await g.page.locator('#againBtn').tap();
@@ -473,7 +479,7 @@ describe('release readiness on a phone',()=>{
  });
  it('left-handed bowling handles a wide, replay, pause and the next ball',async()=>{
   const g=await openGame({mode:'match',handedness:'left'});
-  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(60);});await g.page.clock.runFor(2050);await g.page.locator('#bowlBtn').tap();
+  await g.page.evaluate(()=>{const x=window.__cricfun;x.State.balls=11;x.onRuns(60);});await g.page.clock.runFor(2050);await takeTheBall(g);
   const send=(type,points)=>g.touch.send('Input.dispatchTouchEvent',{type,touchPoints:points});
   await send('touchStart',[{x:195,y:520}]);await g.page.clock.runFor(1450);await send('touchEnd',[]);
   // A deliberate wide fixture tests reach/call/accounting after a real release gesture.
@@ -496,7 +502,7 @@ describe('release readiness on a phone',()=>{
   await g.context.setOffline(true);await g.page.reload();await g.page.waitForFunction(()=>window.__cricfun,null,{polling:100});
   await g.page.locator('#startBtn').tap();
   while((await look(g.page)).phase!=='innings')await playBall(g,null);
-  await g.page.locator('#bowlBtn').tap();let deliveries=0;
+  await takeTheBall(g);let deliveries=0;
   while((await look(g.page)).phase!=='over'){assert.ok(deliveries++<30);await bowlBall(g);}
   await g.page.locator('#againBtn').tap();assert.equal((await look(g.page)).innings,'bat');assert.deepEqual(g.errors,[]);await g.context.close();
  });
@@ -563,5 +569,81 @@ describe('saved batter profile',()=>{
   const boxes=await g.page.locator('#profileOverlay button,#profileOverlay select,#profileOverlay summary').evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {id:e.id,t:r.top,b:r.bottom,h:r.height,l:r.left,r:r.right};}));
   for(const r of boxes){assert.ok(r.h>=43 && r.t>=0 && r.b<=viewport.height+1 && r.l>=0 && r.r<=viewport.width+1,JSON.stringify(r));}
   assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+});
+
+describe('decisions in the middle',{concurrency:3},()=>{
+ const ev=(g,f,a)=>g.page.evaluate(f,a);
+ // Bowls a chosen ball and plays a chosen shot, on the game's own clock.
+ async function face(g,ball,shot) {
+  while((await look(g.page)).phase!=='runup')await g.page.clock.runFor(16);
+  await ev(g,ball=>window.__cricfun.bowler.setDelivery(ball),ball);
+  while((await look(g.page)).phase!=='flight')await g.page.clock.runFor(16);
+  if(!shot)return;
+  await ev(g,shot=>{const x=window.__cricfun;const wait=()=>{const left=(-1-x.ball.pos.z)/x.ball.vel.z;if(left<=0.125)x.batter.commitSwing(shot.direction,shot.power,x.clock.now);else x.clock.after(1/120,wait);};wait();},shot);
+  while((await look(g.page)).phase==='flight')await g.page.clock.runFor(16);
+ }
+ const until=async(g,f,max=900)=>{for(let i=0;i<max;i++){const v=await ev(g,f);if(v)return v;await g.page.clock.runFor(16);}assert.fail('never happened: '+f);};
+ // Swaps in a known pickup so the race between runner and throw is exact.
+ const pickup=(g,time,spot)=>ev(g,({time,spot})=>{const x=window.__cricfun;Object.assign(x.play,{kind:'fielded',time,spot,by:0});const c=x.call;c.pickup=x.play;c.plan=x.planRuns(x.play);c.closed=false;c.attempted=c.mode==='manual'?0:c.plan.safe;},{time,spot});
+ const DRIVE={direction:{x:0.72,y:0.69},power:0.35},FULL={type:'stock',intent:0.2,length:-3.4,pace:30};
+
+ it('Help me asks about a risky second; Run and Stay both work, and pausing keeps the question',async()=>{
+  for(const go of [true,false]){
+   const g=await openGame();await face(g,FULL,DRIVE);
+   await pickup(g,4.55,{x:20,z:0});
+   await until(g,()=>window.__cricfun.call.asking===2);await g.page.clock.runFor(20);assert.equal(await g.page.locator('#runCall').isVisible(),true);
+   const box=await g.page.locator('#runGo').boundingBox();assert.ok(box.height>=44&&box.x+box.width<=390);
+   await g.page.keyboard.press('Escape');await g.page.clock.runFor(4000);await g.page.locator('#resumeBtn').tap();assert.equal(await ev(g,()=>window.__cricfun.call.asking),2);
+   await g.page.locator(go?'#runGo':'#runStay').tap();
+   const end=await until(g,()=>{const s=window.__cricfun.State;return s.phase==='result'&&{runs:s.runs,wkts:s.wkts};});
+   assert.deepEqual(end,{runs:go?2:1,wkts:0});assert.deepEqual(g.errors,[]);await g.context.close();
+  }
+ });
+ it('I call: a run-out costs the wicket but keeps the completed run',async()=>{
+  const g=await openGame({profileSave:JSON.stringify({hand:'right',headgear:'helmet',view:'first',buttonSide:'left',running:'manual',configured:true})});
+  await face(g,FULL,DRIVE);await pickup(g,3.8,{x:10,z:0});
+  await until(g,()=>window.__cricfun.call.asking===1);await g.page.clock.runFor(20);assert.ok((await g.page.locator('#runGo').boundingBox()).x<100,'buttons on the chosen side');
+  await g.page.locator('#runGo').tap();await until(g,()=>window.__cricfun.call.asking===2);await g.page.clock.runFor(20);await g.page.locator('#runGo').tap();
+  await until(g,()=>window.__cricfun.State.phase==='result');const s=await look(g.page);assert.equal(s.runs,1);assert.equal(s.wkts,1);assert.match(s.message,/RUN OUT/);
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('leaves, leg before and going over the top are judged and explained',async()=>{
+  const g=await openGame();
+  await face(g,{type:'stock',intent:0.42,length:-6.5,pace:30});await until(g,()=>window.__cricfun.State.phase==='result');assert.equal((await look(g.page)).message,'Well left');
+  await until(g,()=>window.__cricfun.State.phase==='guard');
+  await face(g,{type:'yorker',intent:-0.03,length:-2.2,pace:32});await until(g,()=>window.__cricfun.State.phase==='appeal');await until(g,()=>window.__cricfun.State.phase==='result');await g.page.clock.runFor(20);
+  assert.match((await look(g.page)).message,/LEG BEFORE/);assert.equal(await g.page.locator('#ballPath').isVisible(),true);assert.equal((await look(g.page)).wkts,1);
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('the field view holds the bowler; guard is saved; button side is respected',async()=>{
+  const g=await openGame();await g.page.clock.runFor(50);
+  const b=await g.page.locator('#fieldBtn').boundingBox();const at=[{x:b.x+20,y:b.y+20}];
+  await g.touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:at});await g.page.clock.runFor(4000);
+  assert.equal((await look(g.page)).phase,'guard');assert.equal(await ev(g,()=>window.__cricfun.State.fieldView),true);
+  await g.touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await g.page.clock.runFor(50);assert.equal(await ev(g,()=>window.__cricfun.State.fieldView),false);
+  await g.page.locator('#guardBtn').tap();assert.equal(await ev(g,()=>window.__cricfun.batter.guard),0.12);
+  await until(g,()=>window.__cricfun.State.phase==='flight');await g.page.reload();await g.page.waitForFunction(()=>window.__cricfun);
+  assert.equal(await ev(g,()=>window.__cricfun.State.guard),'off');assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('helmet or cap: the same seed and swings give the same over',async()=>{
+  const seen=[];
+  for(const headgear of ['helmet','cap']){
+   const g=await openGame({seed:11,profileSave:JSON.stringify({hand:'left',headgear,configured:true})});await ev(g,()=>{window.__cricfun.State.maxWickets=99;});const over=[];
+   for(let n=0;n<5;n++){await ev(g,n=>{const x=window.__cricfun;const wait=()=>{if(x.State.phase!=='flight'){x.clock.after(1/120,wait);return;}const left=(-1-x.ball.pos.z)/x.ball.vel.z;if(left<=0.16)x.batter.commitSwing({x:[-0.6,0,0.7][n%3],y:0.6},[0.5,0.95][n%2],x.clock.now);else x.clock.after(1/120,wait);};wait();},n);const p=await playBall(g,null);over.push([p.end.runs,p.end.wkts,p.hit?.quality]);}
+   seen.push(over);assert.deepEqual(g.errors,[]);await g.context.close();
+  }
+  assert.deepEqual(seen[0],seen[1]);
+ });
+ it('one tap skips the walk and the over card; help and results fit small phones',async()=>{
+  const g=await openGame({mode:'match',viewport:{width:360,height:640}});assert.equal((await look(g.page)).phase,'walkin');
+  await g.page.touchscreen.tap(180,320);assert.equal((await look(g.page)).phase,'guard');
+  await ev(g,()=>{const x=window.__cricfun;x.State.balls=5;x.onRuns(2);});await g.page.clock.runFor(1500);assert.equal((await look(g.page)).phase,'overcard');
+  await g.page.touchscreen.tap(180,320);assert.equal((await look(g.page)).phase,'guard');
+  await ev(g,()=>{const x=window.__cricfun;x.State.gameMode='chase';x.State.target=30;x.State.balls=11;x.onRuns(1);});await g.page.clock.runFor(1500);
+  for(const id of ['againBtn','nextBtn','runMap']){const r=await g.page.locator('#'+id).boundingBox();assert.ok(r&&r.y>=0&&r.y+r.height<=641,id);}
+  assert.deepEqual(g.errors,[]);await g.context.close();
+  for(const viewport of [{width:360,height:640},{width:844,height:390}]){const h=await openGame({start:false,viewport});await h.page.locator('#helpBtn').tap();for(const id of ['closeHelp','realPaceBtn']){const r=await h.page.locator('#'+id).boundingBox();assert.ok(r.y+r.height<=viewport.height+1&&r.height>=43,id);}
+   await h.page.locator('#realPaceBtn').tap();assert.ok(await ev(h,()=>window.__cricfun.State.realPace&&window.__cricfun.bowler.pace>=37));assert.deepEqual(h.errors,[]);await h.context.close();}
  });
 });

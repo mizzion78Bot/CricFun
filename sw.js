@@ -1,5 +1,5 @@
 // Increment on every release: activate deletes older CricFun asset caches.
-const CACHE='cricfun-2026-12-26-v6';
+const CACHE='cricfun-2026-12-26-v7';
 const ASSETS=[
   "./",
   "index.html",
@@ -39,6 +39,14 @@ const ASSETS=[
   "js/profileScreen.js",
   "js/figure.js",
   "js/sides.js",
+  "js/shotChoice.js",
+  "js/dismissals.js",
+  "js/running.js",
+  "js/fieldPlay.js",
+  "js/runMap.js",
+  "js/bowlingPlan.js",
+  "js/headgear.js",
+  "js/cards.js",
   "js/random.js",
   "js/scene.js",
   "js/screens.js",

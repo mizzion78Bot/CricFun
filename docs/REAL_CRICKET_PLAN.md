@@ -41,3 +41,13 @@
 - Codex stopped mid-job; Claude took over with the owner's instruction to finish everything and publish to GitHub Pages.
 - Fixed: the timing label and umpire signal carried over to later balls; first-person sleeves showed cut-off ends; the first frame drew before the camera was placed.
 - 135 unit tests, 55 browser tests and lint passed.
+
+## Second release, 26 December 2026
+
+Milestones 2 to 7 are in the game: shots chosen by ball and swipe, true left-hander lines and fields, leaves, guard,
+leg before, caught behind, running with calls and run-outs, camera-attached helmet and cap, walk-in, over card and run map.
+
+- Balance is held by `tests/balance*.test.js`: 500 matches per hand and skill, 500 innings per batting plan and running style.
+- Fixed during the visual check: a quick ball could jump past the stumps in one clock step, so a straight leg-before was
+  sometimes given not out. Pads are now judged at one exact plane (`atPads`).
+- Still to do: play it on a real phone. Browser tests use phone screen sizes, not phone hardware.

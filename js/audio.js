@@ -27,7 +27,13 @@ export class AudioEngine {
     if (this.ctx) { this.unlock(); return; }
     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.connect(this.ctx.destination);
+    // Everything outside your head goes through this filter, so a helmet can muffle it.
+    this.outside = this.ctx.createBiquadFilter();
+    this.outside.type = 'lowpass'; this.outside.frequency.value = 20000;
+    this.masterGain.connect(this.outside); this.outside.connect(this.ctx.destination);
+    this.insideGain = this.ctx.createGain(); // breath and heartbeat, never muffled
+    this.insideGain.gain.value = this.muted ? 0 : 0.7;
+    this.insideGain.connect(this.ctx.destination);
     this.masterGain.gain.value = this.muted ? 0 : 0.7;
     
     this.ambienceGain = this.ctx.createGain();
@@ -40,6 +46,9 @@ export class AudioEngine {
     // Start ambience
     this.startAmbience();
     
+    this.startWind();
+    this.setHeadgear(this.headgear);
+
     // Unlock on first interaction
     document.body.addEventListener('click', () => this.unlock(), { once: true });
     document.body.addEventListener('keydown', () => this.unlock(), { once: true });
@@ -76,6 +85,10 @@ export class AudioEngine {
     
     // Bat whoosh
     this.buffers.whoosh = this.generateWhoosh();
+    this.buffers.breath = this.generateBreath();
+    this.buffers.heart = this.generateThump(52, 0.32, 16);
+    this.buffers.clonk = this.generateThump(310, 0.16, 34);
+    this.buffers.clap = this.generateBatSound('thick');
   }
 
   generateNoise(duration, type = 'white', gain = 1) {
@@ -199,6 +212,48 @@ export class AudioEngine {
     return buffer;
   }
 
+  generateBreath() {
+    const rate = this.ctx.sampleRate, buffer = this.ctx.createBuffer(1, Math.ceil(rate * 1.5), rate), data = buffer.getChannelData(0);
+    let low = 0, slow = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate, white = Math.random() * 2 - 1;
+      low += 0.12 * (white - low); slow += 0.02 * (white - slow);
+      const shape = t < 0.6 ? Math.sin(Math.PI * t / 0.6) * 0.6 : t > 0.75 ? Math.sin(Math.PI * (t - 0.75) / 0.75) : 0;
+      data[i] = (low - slow) * shape;
+    }
+    return buffer;
+  }
+
+  generateThump(freq, duration, fade) {
+    const rate = this.ctx.sampleRate, buffer = this.ctx.createBuffer(1, Math.ceil(rate * duration), rate), data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) { const t = i / rate; data[i] = Math.sin(2 * Math.PI * freq * t * (1 - t * 0.6)) * Math.exp(-t * fade) * (1 - Math.exp(-t * 900)); }
+    return buffer;
+  }
+
+  startWind() {
+    const source = this.ctx.createBufferSource(), band = this.ctx.createBiquadFilter();
+    source.buffer = this.buffers.ambience; source.loop = true; source.playbackRate.value = 0.7;
+    band.type = 'bandpass'; band.frequency.value = 480; band.Q.value = 0.6;
+    this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0;
+    source.connect(band); band.connect(this.windGain); this.windGain.connect(this.masterGain); source.start();
+  }
+
+  // A helmet closes the world in a little; a cap leaves it open, with the wind.
+  setHeadgear(kind) {
+    this.headgear = kind;
+    if (!this.ctx || !this.outside) return;
+    const now = this.ctx.currentTime;
+    this.outside.frequency.setTargetAtTime(kind === 'helmet' ? 3200 : 20000, now, 0.1);
+    this.windGain?.gain.setTargetAtTime(kind === 'cap' ? 0.5 : 0, now, 0.2);
+  }
+
+  playInside(name, gain, rate = 1) {
+    if (this.muted || !this.buffers[name]) return;
+    const source = this.ctx.createBufferSource(), volume = this.ctx.createGain();
+    source.buffer = this.buffers[name]; source.playbackRate.value = rate; volume.gain.value = gain;
+    source.connect(volume); volume.connect(this.insideGain); source.start();
+  }
+
   startAmbience() {
     if (!this.buffers.ambience) return;
     
@@ -275,6 +330,7 @@ export class AudioEngine {
   setMuted(muted) {
     this.muted = muted;
     if (this.masterGain) this.masterGain.gain.value = muted ? 0 : 0.7;
+    if (this.insideGain) this.insideGain.gain.value = muted ? 0 : 0.7;
   }
 
   setMasterVolume(vol) {

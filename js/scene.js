@@ -5,6 +5,7 @@ import {State,Phases} from './state.js';
 import {BatterState} from './batter.js';
 import {CameraSystem} from './camera.js';
 import {FIELD} from './fielding.js';
+import {createHeadgear} from './headgear.js';
 import {ringOpacity} from './guidance.js';
 import {getSaved} from './progress.js';
 export function createScene({showMessage,startMatch}) {
@@ -50,7 +51,8 @@ scene.fog = new THREE.Fog('#dfeddf', 120, 330);
 // Camera
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 const cameraSystem = new CameraSystem(camera);
-cameraSystem.createHelmetOverlay(document.body);
+scene.add(camera);
+const headgear = createHeadgear(THREE, camera);
 
 // Lights
 scene.add(new THREE.HemisphereLight('#d8f2ff', '#2c5a38', 1.45));
@@ -253,8 +255,8 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
     leg.position.set(side*0.12,0.4,0);umpire.add(leg);
   }
   const armGeo = new THREE.CapsuleGeometry(0.05, 0.5, 4, 6);
-  const armL = new THREE.Mesh(armGeo, umpMat); armL.position.set(-0.3, 1.28, 0); armL.rotation.z = 0.25; umpire.add(armL);
-  const armR = new THREE.Mesh(armGeo, umpMat); armR.position.set(0.3, 1.28, 0); armR.rotation.z = -0.25; umpire.add(armR);
+  const armL = new THREE.Mesh(armGeo, umpMat); armL.position.set(-0.24, 1.14, 0); armL.rotation.z = -0.12; umpire.add(armL);
+  const armR = new THREE.Mesh(armGeo, umpMat); armR.position.set(0.24, 1.14, 0); armR.rotation.z = 0.12; umpire.add(armR);
   umpire.position.set(-2.6, 0, -18.6);
   umpire.rotation.y = 0.3;
   umpireArmL = armL; umpireArmR = armR;
@@ -458,11 +460,13 @@ const bowlerParts = createBowler();
 
 // ===== FIELDERS (simple) =====
 const fielderMeshes = [];
+const fielderKit=new THREE.MeshStandardMaterial({color:'#ed8439',roughness:0.8});
+const runners=[];const fieldMarks=new THREE.Group();
 function createFielders() {
-  const kit=new THREE.MeshStandardMaterial({color:'#ed8439',roughness:0.8});
+  const kit=fielderKit;
   const skin=new THREE.MeshStandardMaterial({color:'#ba8966',roughness:0.8});
   const dark=new THREE.MeshStandardMaterial({color:'#233c50',roughness:0.8});
-  for(const home of FIELD) {
+  const person=kit=>{
     const mesh=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.5,4,8),kit);body.position.y=1.15;mesh.add(body);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),skin);head.position.y=1.72;mesh.add(head);
     const limbs=[];
@@ -472,12 +476,27 @@ function createFielders() {
       const leg=new THREE.Group();leg.position.set(side*.11,.86,0);
       const l=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.7,3,6),dark);l.position.y=-.35;leg.add(l);mesh.add(leg);limbs.push({arm,leg,side});
     }
-    mesh.position.set(home.x,0,home.z);mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(mesh);
-    fielderMeshes.push({mesh,home:{...home},targetPos:null,limbs});
+    mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(mesh);return {mesh,limbs};
+  };
+  const markMaterial=new THREE.MeshBasicMaterial({color:'#ffd166',depthTest:false,transparent:true,opacity:0.9});
+  for(const home of FIELD) {
+    const {mesh,limbs}=person(kit);mesh.position.set(home.x,0,home.z);
+    fielderMeshes.push({mesh,home:{...home},limbs});
+    const mark=new THREE.Mesh(new THREE.CircleGeometry(1.7,20),markMaterial);mark.rotation.x=-Math.PI/2;mark.renderOrder=800;fieldMarks.add(mark);
+  }
+  fieldMarks.visible=false;scene.add(fieldMarks);
+  // The batting pair as seen running: the striker and their partner.
+  const helmetMat=new THREE.MeshStandardMaterial({color:'#17364e',roughness:0.6}),wood=new THREE.MeshStandardMaterial({color:'#dec18b',roughness:0.7}),pads=new THREE.MeshStandardMaterial({color:'#f8f8ef',roughness:0.8});
+  for(let i=0;i<2;i++) {
+    const p=person(sleeveMat);
+    const helmet=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,8,0,Math.PI*2,0,Math.PI*0.6),helmetMat);helmet.position.y=1.76;p.mesh.add(helmet);
+    const bat=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.8,0.045),wood);bat.position.set(0,-0.85,0.05);p.limbs[1].arm.add(bat);
+    for(const l of p.limbs){const pad=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.42,0.1),pads);pad.position.set(0,-0.5,0.07);l.leg.add(pad);}
+    p.mesh.visible=false;runners.push(p);
   }
 }
 createFielders();
 
 
-return { batterGroup, batterCap, canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, timingRing, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen };
+return { batterGroup, batterCap, canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, timingRing, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen, umpire, headgear, runners, fieldMarks, fielderKit };
 }

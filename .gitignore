@@ -1,8 +1,8 @@
 node_modules/
-shot*.png
-shot*.js
-debug*.js
-test_*.js
+/shot*.png
+/shot*.js
+/debug*.js
+/test_*.js
 *.bak
 logo-start-*.png
 verify_logo.js

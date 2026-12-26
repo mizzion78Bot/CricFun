@@ -158,6 +158,10 @@ export const Phases = {
   FLIGHT: 'flight',
   CONTACT: 'contact',
   CHASE: 'chase',
+  FIELDING: 'fielding', // the ball is in a fielder's hands
+  APPEAL: 'appeal',     // waiting for the umpire
+  WALKIN: 'walkin',
+  OVERCARD: 'overcard',
   RESULT: 'result',
   OVER: 'over',
   PAUSED: 'paused',
