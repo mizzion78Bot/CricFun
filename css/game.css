@@ -32,3 +32,18 @@ body.bowling #bottom{bottom:calc(env(safe-area-inset-bottom) + 124px)}#timing{di
  #top{padding-top:9px}.chip{padding:7px 12px;border-radius:12px}#score{font-size:26px}#overs{margin-top:4px}#reqRate{margin-top:4px}#timingFeedback{top:105px;font-size:11px}#msg{font-size:12px;max-width:420px;padding:7px 13px}#bottom{bottom:18px}body.bowling #bottom{bottom:100px}#bowlingControls{bottom:12px}.pace-buttons{max-width:300px;padding:4px}.pace-buttons button{padding:8px 14px}.bowling-coach{margin-bottom:5px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.batter-summary{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-size:12px}.batter-summary button{padding:6px 11px;min-height:44px;font-size:12px}
+#profilePending{font-size:11px;color:var(--accent);min-height:0}#profilePending:empty{display:none}
+#settingsBatter{min-height:44px;font-size:13px;padding:7px 18px;margin-bottom:3px}
+.profile-screen{z-index:60;gap:6px}.profile-screen h1{font-size:26px;letter-spacing:-.5px}.profile-screen canvas{width:min(100%,300px);height:210px;display:block;touch-action:none}.profile-screen #previewCaption{font-size:12px;color:var(--muted)}
+.profile-choice{width:min(100%,330px)}.profile-choice>span{display:block;text-align:left;font-size:11px;color:var(--muted);margin:3px 0}.profile-choice>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.profile-choice button{min-height:44px;background:#ffffff08;border:1px solid var(--line);color:var(--ink);border-radius:11px;font-size:14px}.profile-choice button.active{background:#dec48b;color:#192e20;border-color:#dec48b}
+#capNotice{max-width:330px;font-size:10px;line-height:1.4;color:#c4b58f}.profile-screen details{width:min(100%,330px);font-size:12px}.profile-screen summary{min-height:44px;padding:14px 0;cursor:pointer;color:var(--muted)}.profile-options{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:6px}.profile-options label{display:flex;flex-direction:column;text-align:left;gap:5px;font-size:10px;color:var(--muted)}.profile-options select{width:100%;min-width:0;background:#214032;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px;font-size:11px}
+.profile-screen:has(details[open]) canvas{height:100px}.profile-screen .btn,.profile-screen>.mode-btn{width:min(100%,330px);min-height:44px}
+body.buttons-left #settingsBtn{left:max(12px,env(safe-area-inset-left));right:auto}body.buttons-left #top{padding-left:64px}body.buttons-left #right{margin-right:0}body.buttons-left #replayBtn{left:auto;right:16px}
+@media(max-height:700px) and (max-width:599px){.profile-screen{gap:4px;padding:12px 20px}.profile-screen canvas{height:140px}.profile-screen h1{font-size:23px}.profile-screen:has(details[open]) canvas{height:80px}}
+@media(max-height:500px) and (min-width:600px){
+ #startScreen .batter-summary{grid-column:1;grid-row:3}#startScreen .hero-copy{grid-row:4}#startScreen .howto{grid-row:5}
+ #settingsBatter{grid-column:1/-1;grid-row:1}#profilePending{grid-column:1/-1;grid-row:7}
+ .profile-screen{grid-template-columns:1fr 1fr;gap:5px 24px;padding:12px 40px}.profile-screen h1{grid-column:1/-1;grid-row:1;font-size:23px}.profile-screen canvas{grid-column:1;grid-row:2/6;height:205px!important;width:260px}.profile-screen #previewCaption{grid-column:1;grid-row:6}.profile-choice{grid-column:2}.profile-screen details{grid-column:2}.profile-screen #profileWalk{grid-column:1;grid-row:7}.profile-screen #profileTrial{grid-column:2;grid-row:7}#capNotice{grid-column:1;grid-row:6;max-width:260px;font-size:9px}.profile-screen:has(#capNotice:not([hidden])) #previewCaption{display:none}
+}

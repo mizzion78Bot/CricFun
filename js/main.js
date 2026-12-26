@@ -11,6 +11,9 @@ import {isPracticeSuccess} from './practice.js';
 import { InputManager } from './input.js';
 import {crowdReaction,contactCaption} from './feedback.js';
 import {stumpDebris} from './effects.js';
+import {ProfileSelection,profileSummary} from './profile.js';
+import {profilePreview} from './profileScreen.js';
+import {poseFigure} from './figure.js';
 import {createScene} from './scene.js';
 import {createScreens} from './screens.js';
 import {createLoop} from './loop.js';
@@ -31,7 +34,9 @@ const progress=loadProgress(localStorage);
 let lastResult=null,lastStars=0;
 State.challenge=null;
 
-const { canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen } = createScene({showMessage,startMatch});
+const profiles=new ProfileSelection(localStorage);
+State.profile=profiles.active;State.handedness=profiles.active.hand;State.helmetOn=profiles.active.headgear==='helmet';
+const { batterGroup, batterCap, canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen } = createScene({showMessage,startMatch});
 let trailIndex=0,bounceTime=-10;
 
 // ===== GAME OBJECTS =====
@@ -66,7 +71,7 @@ function onSwingRefine(direction, power) {
 
 // The view the player chose. The chase camera takes over during a hit, and the
 // next ball goes back to this one.
-let playerView = CameraMode.FIRST;
+let playerView = profiles.active.view;
 function showPlayerView() {
   if(State.isBowling()){cameraSystem.setMode(CameraMode.BOWL);return;}
   cameraSystem.setMode(playerView);
@@ -74,9 +79,7 @@ function showPlayerView() {
 }
 
 function onViewToggle() {
-  playerView = playerView === CameraMode.FIRST ? CameraMode.CLASSIC : CameraMode.FIRST;
-  if (cameraSystem.mode !== CameraMode.CHASE) showPlayerView();
-  updateViewButton(playerView);
+  changeProfile({view:profiles.selected.view===CameraMode.FIRST?CameraMode.CLASSIC:CameraMode.FIRST});
 }
 
 const seam=new THREE.Mesh(new THREE.TorusGeometry(0.0365,0.0018,4,28),new THREE.MeshStandardMaterial({color:'#cc3d30'}));ballMesh.add(seam);
@@ -92,6 +95,7 @@ function clearTimers() { clock.clear(); }
 function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} }
 
 function startMatch() {
+  applyProfile();
   State.resetMatch();
   State.maxBalls=State.challenge?.balls||12;State.maxWickets=3;
   if(State.challenge)State.target=State.challenge.target;
@@ -119,6 +123,7 @@ function startMatch() {
 }
 
 function nextBall() {
+  applyProfile();
   clearTimers();
   State.missAnnounced = false;
   restoreStumps();
@@ -658,29 +663,10 @@ function updateUI() {
 
 }
 
-const BAT_DOWN = new THREE.Vector3(0, -1, 0);
-const batDir = new THREE.Vector3();
+const figureParts={batterGroup,batMesh,limbs,frontPad,backPad,frontShoe,backShoe,legs,torso,batterHead,batterHelmet,batterCap,observerBody,placeLimb};
 function updateBatterVisual() {
-  const pose = batPose(batter, ball.pos, CFG.contactZ, {reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length});
-  State.pose = pose;
-  batMesh.position.copy(pose.hands);
-  batMesh.quaternion.setFromUnitVectors(BAT_DOWN, batDir.copy(pose.dir));
-  batMesh.rotateY(pose.faceAngle);
-  placeLimb(limbs.upperL,pose.shoulderL,pose.elbowL);placeLimb(limbs.foreL,pose.elbowL,pose.handL);
-  placeLimb(limbs.upperR,pose.shoulderR,pose.elbowR);placeLimb(limbs.foreR,pose.elbowR,pose.handR);
-  frontShoe.position.copy(pose.frontFoot);backShoe.position.copy(pose.backFoot);
-  frontPad.position.set(pose.frontFoot.x,pose.frontFoot.y+0.34,pose.frontFoot.z-0.04);
-  frontPad.rotation.x=batter.shotType==='sweep'?-0.7*pose.weight:-0.12*pose.weight;
-  backPad.position.set(pose.backFoot.x,0.38,pose.backFoot.z-0.04);
-  const hip={x:pose.head.x,y:0.89+pose.head.y*0.5,z:0.18+pose.head.z*0.6};
-  placeLimb(legs.front,hip,{...pose.frontFoot,y:0.42});placeLimb(legs.back,hip,{...pose.backFoot,y:0.42});
-  torso.position.set(pose.head.x,1.22+pose.head.y,0.12+pose.head.z);
-  torso.rotation.x=-pose.head.z*0.8;torso.rotation.y=pose.bodyYaw;
-  frontShoe.rotation.y=pose.frontFoot.yaw;backShoe.rotation.y=pose.backFoot.yaw;
-  batterHead.position.set(-0.1+pose.head.x,1.72+pose.head.y,0.16+pose.head.z);
-  batterHelmet.position.copy(batterHead.position);batterHelmet.position.y+=0.045;
-  observerBody.visible=cameraSystem.mode!==CameraMode.FIRST;
-  for(const part of [frontPad,backPad,frontShoe,backShoe,...Object.values(legs)])part.visible=cameraSystem.mode!==CameraMode.FIRST || pose.weight>0.58;
+ const pose=batPose(batter,ball.pos,CFG.contactZ,{reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length});State.pose=pose;
+ poseFigure(figureParts,pose,{firstPerson:cameraSystem.mode===CameraMode.FIRST,headgear:State.isBowling()?'helmet':profiles.active.headgear,shot:batter.shotType});
 }
 
 let lastFootstep=-1;
@@ -963,6 +949,7 @@ startBtn.addEventListener('click', () => {
 });
 
 againBtn.addEventListener('click', () => {
+  if(State.tryOneBall){State.tryOneBall=false;State.gameMode='match';State.practice.maxPracticeBalls=10;againBtn.textContent='PLAY AGAIN';}
   endScreen.classList.add('hidden');
   startMatch();
 });
@@ -1018,17 +1005,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 // Settings from localStorage
 State.reduceMotion = getSaved(localStorage,'cricfun3d_reduceMotion') === 'true';
-State.helmetOn = getSaved(localStorage,'cricfun3d_helmet') !== 'false';
+
 const savedMuted = getSaved(localStorage,'cricfun3d_muted');
 if (savedMuted === 'true') audio.setMuted(true);
 
-const savedView = getSaved(localStorage,'cricfun3d_view');
-if (savedView === CameraMode.CLASSIC) playerView = savedView;
 showPlayerView();
 updateViewButton(playerView);
-
-const savedHandedness = getSaved(localStorage,'cricfun3d_handedness');
-if (savedHandedness) State.handedness = savedHandedness;
 
 // ===== SETTINGS UI =====
 const settingsBtn = document.getElementById('settingsBtn');
@@ -1066,8 +1048,8 @@ settingsBtn.addEventListener('click', (e) => {
   pauseGame();
   settingsOverlay.classList.remove('hidden');
   // Sync toggles with state
-  toggleSettingsEl(handednessToggle, State.handedness === 'left');
-  toggleSettingsEl(helmetToggle, State.helmetOn);
+  toggleSettingsEl(handednessToggle, profiles.selected.hand === 'left');
+  toggleSettingsEl(helmetToggle, profiles.selected.headgear==='helmet');
   toggleSettingsEl(reduceMotionToggle, State.reduceMotion);
   toggleSettingsEl(muteToggle, audio.muted);
   modeMatchBtn.classList.toggle('active',State.gameMode==='match');
@@ -1080,13 +1062,8 @@ closeSettingsBtn.addEventListener('click', (e) => {
   settingsOverlay.classList.add('hidden');
   if(selectedMode!==State.gameMode){State.gameMode=selectedMode;State.challenge=null;startMatch();}else resumeGame();
   // Save settings
-  saveValue(localStorage,'cricfun3d_handedness', State.handedness);
-  saveValue(localStorage,'cricfun3d_view', playerView);
   saveValue(localStorage,'cricfun3d_muted', audio.muted);
-  // Apply helmet
-  cameraSystem.setHelmetVisible(State.helmetOn && cameraSystem.mode === CameraMode.FIRST);
-  // Apply batter handedness
-  batter.setHandedness(State.handedness);
+
 });
 
 function makeToggleHandler(el, key, setter) {
@@ -1099,19 +1076,8 @@ function makeToggleHandler(el, key, setter) {
   };
 }
 
-handednessToggle.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const on = !handednessToggle.classList.contains('on');
-  toggleSettingsEl(handednessToggle, on);
-  State.handedness = on ? 'left' : 'right';
-  batter.setHandedness(State.handedness);
-  saveValue(localStorage,'cricfun3d_handedness', State.handedness);
-});
-
-helmetToggle.addEventListener('click', makeToggleHandler(helmetToggle, 'cricfun3d_helmet', (on) => {
-  State.helmetOn = on;
-  cameraSystem.setHelmetVisible(on && cameraSystem.mode === CameraMode.FIRST);
-}));
+handednessToggle.addEventListener('click',e=>{e.stopPropagation();changeProfile({hand:profiles.selected.hand==='left'?'right':'left'});toggleSettingsEl(handednessToggle,profiles.selected.hand==='left');});
+helmetToggle.addEventListener('click',e=>{e.stopPropagation();changeProfile({headgear:profiles.selected.headgear==='helmet'?'cap':'helmet'});toggleSettingsEl(helmetToggle,profiles.selected.headgear==='helmet');});
 
 reduceMotionToggle.addEventListener('click', makeToggleHandler(reduceMotionToggle, 'cricfun3d_reduceMotion', (on) => {
   State.reduceMotion = on;
@@ -1157,6 +1123,7 @@ function startPracticeMode() {
 }
 
 function startPracticeBall() {
+  applyProfile();
   input.enabled=true;sightScreen.visible=true;document.body.classList.remove('bowling');
   document.getElementById('bowlingControls').classList.add('hidden');sleeveMat.color.set('#367e65');bowlerParts.kit.color.set('#c96d49');
   if (State.practice.ballsCompleted >= State.practice.maxPracticeBalls) {
@@ -1214,6 +1181,7 @@ function endPracticeMode() {
 function showPracticeResults() {
   endStats.classList.remove('result-grid');
   endTitle.textContent = 'PRACTICE COMPLETE';
+  if(State.tryOneBall)againBtn.textContent='PLAY MATCH';
   updateNextGoal('Try the next chase');
   const correct = State.practice.decisionLog.filter(d => d.correct).length;
   const total = State.practice.decisionLog.length;
@@ -1231,13 +1199,56 @@ function showPracticeResults() {
   document.getElementById('top').classList.remove('on');
 }
 
+// ===== ONE SAVED BATTER PROFILE =====
+const profileOverlay=document.getElementById('profileOverlay');let profileOrigin='first',profileDraft={...profiles.selected},preview=null;
+function applyProfile() {
+ const p=profiles.nextBall();State.profile=p;State.handedness=p.hand;State.helmetOn=p.headgear==='helmet';State.viewMode=p.view;playerView=p.view;
+ document.body.classList.toggle('buttons-left',p.buttonSide==='left');
+ document.getElementById('profileSummary').textContent=profileSummary(profiles.selected);updateViewButton(playerView);
+}
+function changeProfile(patch) {
+ const safe=[Phases.MENU,Phases.OVER].includes(State.phase);profiles.change(patch,safe);if(safe)applyProfile();
+ document.getElementById('profilePending').textContent=profiles.pending?'Batter changes apply from the next ball.':'';
+ updateViewButton(profiles.selected.view);
+}
+function renderProfile() {
+ for(const key of ['hand','headgear'])for(const button of profileOverlay.querySelectorAll(`[data-profile-${key}]`)){
+  const value=button.getAttribute(`data-profile-${key}`);button.classList.toggle('active',profileDraft[key]===value);button.setAttribute('aria-pressed',String(profileDraft[key]===value));
+ }
+ for(const key of ['view','buttonSide','running'])document.getElementById('profile-'+key).value=profileDraft[key];
+ document.getElementById('capNotice').hidden=profileDraft.headgear!=='cap';document.getElementById('previewCaption').textContent=profileSummary(profileDraft);
+ preview?.draw(profileDraft);
+}
+function openProfile(origin) {
+ profileOrigin=origin;profileDraft={...profiles.selected};profileOverlay.classList.remove('hidden');
+ document.getElementById('profileWalk').textContent=origin==='first'?'WALK OUT TO BAT':origin==='menu'?'SAVE BATTER':'SAVE FOR NEXT BALL';
+ document.getElementById('profileTrial').classList.toggle('hidden',origin!=='first');
+ preview?.dispose();preview=profilePreview(document.getElementById('profilePreview'),figureParts);renderProfile();
+}
+function saveBatter(trial=false) {
+ changeProfile(profileDraft);profileOverlay.classList.add('hidden');preview?.dispose();preview=null;
+ if(profileOrigin==='first'){
+  State.tryOneBall=trial;State.gameMode=trial?'practice':'match';State.practice.maxPracticeBalls=trial?1:10;startMatch();
+ }
+}
+for(const key of ['hand','headgear'])for(const button of profileOverlay.querySelectorAll(`[data-profile-${key}]`))button.addEventListener('click',()=>{profileDraft[key]=button.getAttribute(`data-profile-${key}`);renderProfile();});
+for(const key of ['view','buttonSide','running'])document.getElementById('profile-'+key).addEventListener('change',e=>{profileDraft[key]=e.target.value;renderProfile();});
+profileOverlay.querySelector('details').addEventListener('toggle',()=>preview?.draw(profileDraft));
+document.getElementById('profileWalk').addEventListener('click',()=>saveBatter(false));document.getElementById('profileTrial').addEventListener('click',()=>saveBatter(true));
+document.getElementById('changeBatter').addEventListener('click',()=>openProfile('menu'));
+document.getElementById('pauseBatter').addEventListener('click',()=>openProfile('pause'));
+document.getElementById('settingsBatter').addEventListener('click',()=>openProfile('settings'));
+applyProfile();
+
 // Show start screen
 startBtn.disabled = false;
 startBtn.textContent = 'PLAY MATCH';
 document.getElementById('loadStatus').textContent = 'No downloads. Just cricket.';
 
 // Expose for debugging
-window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame, progress, get match(){return match;}, bowlingControl,
+window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, profiles, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame, progress, get match(){return match;}, bowlingControl,
   drawPose() {updateBatterVisual();renderer.render(scene,camera);}, renderer };
+if(!profiles.configured)openProfile('first');
+
 // Offline support is available on HTTPS and localhost; LAN HTTP still plays normally.
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});

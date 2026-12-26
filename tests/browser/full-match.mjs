@@ -39,7 +39,7 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always', mode = 'chase', seed = 1, progressSave = null } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null, timingAid = 'always', mode = 'chase', seed = 1, progressSave = null, firstRun=false, profileSave=null, legacyHelmet=null } = {}) {
   const context = await browser.newContext({
     viewport, hasTouch: true, isMobile: true,
   });
@@ -48,17 +48,19 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
   page.on('pageerror', err => errors.push(String(err)));
   page.on('console', msg => { if (msg.type() === 'error' && !msg.text().includes('404')) errors.push(msg.text()); });
   await page.clock.install({ time: 0 });
-  await page.addInitScript(({hand, muted, fps, timingAid, progressSave}) => {
+  await page.addInitScript(({hand, muted, fps, timingAid, progressSave, firstRun, profileSave, legacyHelmet}) => {
     if(progressSave!==null)localStorage.setItem('cricfun3d_progress',progressSave);
     localStorage.setItem('cricfun3d_timingAid',timingAid);
     if (muted) localStorage.setItem('cricfun3d_muted', 'true');
     if (fps) window.requestAnimationFrame = fn => setTimeout(() => fn(performance.now()), 1000 / fps);
-    localStorage.setItem('cricfun3d_handedness', hand);
+    if(!firstRun)localStorage.setItem('cricfun3d_handedness', hand);
+    if(profileSave!==null)localStorage.setItem('cricfun3d_profile',profileSave);
+    if(legacyHelmet!==null)localStorage.setItem('cricfun3d_helmet',legacyHelmet);
     // Skip the drawing itself: no graphics card here, and the rules do not need it.
     for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       WebGL2RenderingContext.prototype[name] = () => {};
     }
-  }, {hand:handedness, muted, fps, timingAid, progressSave});
+  }, {hand:handedness, muted, fps, timingAid, progressSave, firstRun, profileSave, legacyHelmet});
   await page.goto(baseUrl + (seed===null?'':`?seed=${seed}`));
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
   await page.clock.pauseAt(600_000); // later than any real page load
@@ -521,5 +523,35 @@ describe('daily course fairness',()=>{
    courses.push(course);assert.deepEqual(g.errors,[]);await g.context.close();
   }
   assert.deepEqual(courses[0],courses[1]);
+ });
+});
+
+
+describe('saved batter profile',()=>{
+ it('first run offers defaults and a one-ball trial; trial leads to a match',async()=>{
+  const g=await openGame({firstRun:true,start:false});assert.equal(await g.page.locator('#profileOverlay').isVisible(),true);
+  assert.equal(await g.page.locator('[data-profile-hand="right"]').getAttribute('aria-pressed'),'true');
+  await g.page.locator('#profileTrial').tap();assert.equal(await g.page.evaluate(()=>window.__cricfun.State.practice.maxPracticeBalls),1);
+  await playBall(g,UP);assert.equal((await look(g.page)).phase,'over');await g.page.locator('#againBtn').tap();assert.equal(await g.page.evaluate(()=>window.__cricfun.State.gameMode),'match');
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ for(const hand of ['right','left'])for(const headgear of ['helmet','cap'])it(`preview and saved choice: ${hand}, ${headgear}`,async()=>{
+  const g=await openGame({firstRun:true,start:false});await g.page.locator(`[data-profile-hand="${hand}"]`).tap();await g.page.locator(`[data-profile-headgear="${headgear}"]`).tap();
+  assert.match(await g.page.locator('#previewCaption').textContent(),new RegExp(hand==='left'?'Left':'Right'));
+  await g.page.locator('#profileWalk').tap();const p=await g.page.evaluate(()=>window.__cricfun.profiles.active);assert.equal(p.hand,hand);assert.equal(p.headgear,headgear);assert.equal(p.view,'first');
+  await g.page.reload();await g.page.waitForFunction(()=>window.__cricfun);assert.equal(await g.page.locator('#profileOverlay').isVisible(),false);assert.match(await g.page.locator('#profileSummary').textContent(),new RegExp(hand==='left'?'Left':'Right'));
+  assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ it('paused edits wait for the next ball; old saves migrate',async()=>{
+  const g=await openGame({handedness:'left',legacyHelmet:'false'});assert.equal(await g.page.evaluate(()=>window.__cricfun.profiles.active.headgear),'cap');
+  await g.page.keyboard.press('Escape');await g.page.locator('#pauseBatter').tap();await g.page.locator('[data-profile-hand="right"]').tap();await g.page.locator('[data-profile-headgear="helmet"]').tap();await g.page.locator('#profileWalk').tap();
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.handedness),'left');await g.page.locator('#resumeBtn').tap();await playBall(g,null);
+  assert.equal(await g.page.evaluate(()=>window.__cricfun.State.handedness),'right');assert.equal(await g.page.evaluate(()=>window.__cricfun.State.helmetOn),true);assert.deepEqual(g.errors,[]);await g.context.close();
+ });
+ for(const viewport of [{width:360,height:640},{width:390,height:844},{width:844,height:390}])it(`all profile choices fit ${viewport.width}×${viewport.height}`,async()=>{
+  const g=await openGame({firstRun:true,start:false,viewport});await g.page.locator('[data-profile-headgear="cap"]').tap();await g.page.locator('#profileOverlay summary').tap();
+  const boxes=await g.page.locator('#profileOverlay button,#profileOverlay select,#profileOverlay summary').evaluateAll(es=>es.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {id:e.id,t:r.top,b:r.bottom,h:r.height,l:r.left,r:r.right};}));
+  for(const r of boxes){assert.ok(r.h>=43 && r.t>=0 && r.b<=viewport.height+1 && r.l>=0 && r.r<=viewport.width+1,JSON.stringify(r));}
+  assert.deepEqual(g.errors,[]);await g.context.close();
  });
 });

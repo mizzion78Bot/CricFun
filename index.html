@@ -8,7 +8,7 @@
 <title>CricFun 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/game.css?v=ux2">
+<link rel="stylesheet" href="css/game.css?v=real1">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -27,6 +27,7 @@
 <div class="overlay" id="startScreen">
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
   <h1 class="hero-title">Own the crease.</h1>
+  <div class="batter-summary"><span id="profileSummary">Right-handed, helmet</span><button id="changeBatter" class="mode-btn">Change</button></div>
   <p class="hero-copy">12 balls to set your total.<br>Then take the ball and defend it.</p>
   <button class="btn" id="startBtn" disabled>LOADING THE PITCH…</button>
   <div id="loadStatus" role="status">Preparing your match…</div>
@@ -48,14 +49,25 @@
 
 <button class="btn hidden" id="replayBtn">▶ REPLAY</button>
 
-<div class="overlay hidden" id="pauseOverlay"><h1>Paused</h1><button class="btn" id="resumeBtn">Tap to resume</button></div>
+<div class="overlay hidden" id="pauseOverlay"><h1>Paused</h1><button class="mode-btn" id="pauseBatter">Change batter &amp; controls</button><button class="btn" id="resumeBtn">Tap to resume</button></div>
 
 <div class="overlay hidden" id="inningsOverlay"><h1>Your turn to bowl</h1><p id="inningsStats"></p><button class="btn" id="bowlBtn">DEFEND YOUR TOTAL</button></div>
 <div id="bowlingControls" class="hidden"><div id="bowlRing" hidden></div><div class="bowling-coach">Hold to run in · Drag to your spot · Release on gold</div><div class="pace-buttons"><button id="pace-slow">Slow</button><button id="pace-medium" class="active">Medium</button><button id="pace-fast">Fast</button></div></div>
 <div class="overlay hidden" id="challengesOverlay"><h1>Short chases</h1><p id="careerStats"></p><div id="challengeList"></div><button class="btn" id="closeChallenges">BACK</button></div>
+<div class="overlay hidden profile-screen" id="profileOverlay" role="dialog" aria-label="Choose your batter">
+ <h1>Choose your batter</h1><canvas id="profilePreview" aria-label="Live batter preview"></canvas><div id="previewCaption"></div>
+ <div class="profile-choice"><span>Batting hand</span><div><button data-profile-hand="right" aria-pressed="true">Right</button><button data-profile-hand="left" aria-pressed="false">Left</button></div></div>
+ <div class="profile-choice"><span>Headgear</span><div><button data-profile-headgear="helmet" aria-pressed="true">Helmet</button><button data-profile-headgear="cap" aria-pressed="false">No helmet</button></div></div>
+ <p id="capNotice" hidden>In real cricket, always wear a helmet against a hard ball.</p>
+ <details><summary>View &amp; one-thumb controls</summary><div class="profile-options">
+ <label>View<select id="profile-view"><option value="first">Batter’s eyes</option><option value="classic">Behind batter</option></select></label>
+ <label>Button side<select id="profile-buttonSide"><option value="right">Right</option><option value="left">Left</option></select></label>
+ <label>Running<select id="profile-running"><option value="help">Help me</option><option value="manual">I call</option></select></label></div></details>
+ <button class="btn" id="profileWalk">WALK OUT TO BAT</button><button class="mode-btn" id="profileTrial">Try one ball first</button>
+</div>
 <!-- Settings overlay -->
 <div class="overlay hidden" id="settingsOverlay">
-  <div class="tag">SETTINGS</div>
+  <button class="mode-btn" id="settingsBatter">Batter &amp; controls →</button><p id="profilePending"></p>
   <div class="settings-row">
     <span class="settings-label">Left-handed batting</span>
     <button type="button" role="switch" aria-checked="false" aria-label="Left-handed batting" class="settings-toggle" id="handednessToggle"><span class="knob"></span></button>
@@ -90,6 +102,6 @@ window.cricfunLoadFailed = function () {
 window.addEventListener('error', window.cricfunLoadFailed, true);
 window.setTimeout(window.cricfunLoadFailed, 12000);
 </script>
-<script type="module" src="js/main.js?v=ux2"></script>
+<script type="module" src="js/main.js?v=real1"></script>
 </body>
 </html>

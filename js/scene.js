@@ -392,6 +392,10 @@ const observerBody=new THREE.Group();batterGroup.add(observerBody);
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.18,0.47,5,10),sleeveMat);observerBody.add(torso);
 const batterHead=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),armMat);observerBody.add(batterHead);
 const batterHelmet=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,8,0,Math.PI*2,0,Math.PI*0.6),new THREE.MeshStandardMaterial({color:'#17364e'}));observerBody.add(batterHelmet);
+const batterCap=new THREE.Group();
+const capMaterial=new THREE.MeshStandardMaterial({color:'#194735',roughness:0.9});
+const capTop=new THREE.Mesh(new THREE.SphereGeometry(0.14,12,8,0,Math.PI*2,0,Math.PI*0.5),capMaterial);
+const capBrim=new THREE.Mesh(new THREE.BoxGeometry(0.23,0.016,0.16),capMaterial);capBrim.position.set(0,0.015,-0.12);batterCap.add(capTop,capBrim);observerBody.add(batterCap);
 const backPad=frontPad.clone();batterGroup.add(backPad);
 const legs={front:limb(sleeveMat,0.085),back:limb(sleeveMat,0.085)};
 const limbAxis=new THREE.Vector3(0,1,0),limbDelta=new THREE.Vector3();
@@ -475,5 +479,5 @@ function createFielders() {
 createFielders();
 
 
-return { canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, timingRing, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen };
+return { batterGroup, batterCap, canvas, renderer, scene, camera, cameraSystem, stumpsGroup, umpireArmL, umpireArmR, ballMesh, bowlerGroup, bowlerParts, BOWLER_START_Z, BOWLER_CREASE_Z, batMesh, limbs, frontPad, backPad, frontShoe, backShoe, legs, torso, batterHead, batterHelmet, observerBody, sleeveMat, placeLimb, fielderMeshes, timingRing, teaching, updateDeliveryCue, trailLine, trailPositions, ballShadow, bounceDust, crowdMesh, crowdRest, sightScreen };
 }

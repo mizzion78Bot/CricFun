@@ -62,7 +62,7 @@ export class CameraSystem {
     if (mode === CameraMode.BOWL && this.mode !== mode) this.bowl = null; // cut, don't glide
     this.mode = mode;
     // Sync helmet visibility
-    this.setHelmetVisible(mode === CameraMode.FIRST);
+    this.setHelmetVisible(State.helmetOn && mode === CameraMode.FIRST);
   }
 
   update(dt, gameState, batter, bowler, ball) {
