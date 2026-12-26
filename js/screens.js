@@ -31,7 +31,7 @@ function createViewToggleBtn() {
 }
 
 function updateViewButton(playerView) {
-  viewToggleBtn.textContent = playerView === CameraMode.FIRST ? 'CLASSIC VIEW' : 'HELMET VIEW';
+  viewToggleBtn.textContent = playerView === CameraMode.FIRST ? 'Use classic view' : 'Use helmet view';
 }
 
 // ===== TIMING FEEDBACK (PERFECT / EARLY / LATE) =====

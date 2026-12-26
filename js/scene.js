@@ -54,7 +54,7 @@ cameraSystem.createHelmetOverlay(document.body);
 
 // Lights
 scene.add(new THREE.HemisphereLight('#d8f2ff', '#2c5a38', 1.45));
-const sun = new THREE.DirectionalLight('#fff6e0', 2.4);
+const sun = new THREE.DirectionalLight('#fff6e0', 1.85);
 sun.position.set(-18, 34, 14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -88,7 +88,7 @@ function stripeTexture() {
 
 const field = new THREE.Mesh(
   new THREE.CircleGeometry(CFG.boundaryR + 16, 96),
-  new THREE.MeshStandardMaterial({ map: stripeTexture(), color: '#3fae63', roughness: 0.96, metalness: 0 })
+  new THREE.MeshStandardMaterial({ map: stripeTexture(), color: '#4d8757', roughness: 0.96, metalness: 0 })
 );
 field.rotation.x = -Math.PI / 2;
 field.receiveShadow = true;
@@ -96,10 +96,10 @@ scene.add(field);
 
 // Pitch
 const pitchGeo = new THREE.PlaneGeometry(3.05, CFG.pitchLen);
-const pitchMat = new THREE.MeshStandardMaterial({ 
-  color: '#d4b896', 
-  roughness: 0.9, 
-  metalness: 0 
+const pitchMat = new THREE.MeshStandardMaterial({
+  color: '#cdb68e',
+  roughness: 0.9,
+  metalness: 0
 });
 const pitch = new THREE.Mesh(pitchGeo, pitchMat);
 pitch.rotation.x = -Math.PI / 2;
@@ -128,7 +128,7 @@ function createStumps(z) {
   const stumpMat = new THREE.MeshStandardMaterial({ color: '#e8dcc8', roughness: 0.8 });
   const bailGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.108, 6);
   const bailMat = new THREE.MeshStandardMaterial({ color: '#e8dcc8', roughness: 0.8 });
-  
+
   for (let i = -1; i <= 1; i++) {
     const stump = new THREE.Mesh(stumpGeo, stumpMat);
     stump.position.set(i * 0.114, 0.355, z);
@@ -264,10 +264,10 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
 // ===== BALL MESH =====
 const ballMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.036, 16, 16),
-  new THREE.MeshStandardMaterial({ 
-    color: '#fff5db', 
-    roughness: 0.3, 
-    metalness: 0.1 
+  new THREE.MeshStandardMaterial({
+    color: '#fff5db',
+    roughness: 0.3,
+    metalness: 0.1
   })
 );
 ballMesh.castShadow = true;
@@ -286,7 +286,7 @@ const timingRing = document.createElement('div');
 timingRing.id = 'timing-ring';
 timingRing.hidden = true;
 timingRing.setAttribute('aria-hidden', 'true');
-timingRing.style.cssText = 'position:fixed;z-index:9;pointer-events:none;border-radius:50%;border:4px solid white;transform:translate(-50%,-50%)';
+timingRing.style.cssText = 'position:fixed;z-index:9;pointer-events:none;border-radius:50%;border:2px solid white;transform:translate(-50%,-50%)';
 document.body.append(deliveryCue, timingRing);
 
 let teaching={faced:0,confident:0,misses:0};
@@ -320,13 +320,13 @@ function updateDeliveryCue(ball,batter) {
   if(opacity===0)return;
   timingRing.style.opacity=opacity;
   const toSwipe = timeToBat(ball) - SWING_TIME - SWIPE_TRAVEL;
-  const size = Math.max(ballPx, 18) + 12 + 170 * Math.max(0, Math.min(1, toSwipe / 0.75));
+  const size = Math.max(ballPx, 18) + 12 + 74 * Math.max(0, Math.min(1, toSwipe / 0.75));
   timingRing.style.left = left;
   timingRing.style.top = top;
   timingRing.style.width = timingRing.style.height = `${size}px`;
   const now = toSwipe <= 0.09; // a swipe from here on is well timed
   timingRing.style.borderColor = now ? '#ffd700' : 'rgba(255,255,255,.85)';
-  timingRing.style.boxShadow = now ? '0 0 22px 6px rgba(255,215,0,.85)' : '0 0 0 1px rgba(0,0,0,.4)';
+  timingRing.style.boxShadow = now ? '0 0 9px 2px rgba(255,215,0,.6)' : '0 0 0 1px rgba(0,0,0,.4)';
   timingRing.hidden = false;
 }
 
@@ -349,16 +349,18 @@ const batterGroup = new THREE.Group();
 
 // Bat: the group's origin is the hands, and the blade hangs along -y
 const batMesh = new THREE.Group();
-const blade = new THREE.Mesh(
-  new THREE.BoxGeometry(0.108, 0.56, 0.045),
-  new THREE.MeshStandardMaterial({ color: '#d9b877', roughness: 0.6 })
-);
-blade.position.y = -0.5;
+const bladeShape=new THREE.Shape();
+bladeShape.moveTo(-0.034,-0.19);bladeShape.lineTo(-0.052,-0.27);bladeShape.lineTo(-0.052,-0.75);
+bladeShape.quadraticCurveTo(-0.05,-0.80,-0.028,-0.81);bladeShape.lineTo(0.028,-0.81);
+bladeShape.quadraticCurveTo(0.05,-0.80,0.052,-0.75);bladeShape.lineTo(0.052,-0.27);bladeShape.lineTo(0.034,-0.19);bladeShape.closePath();
+const bladeGeometry=new THREE.ExtrudeGeometry(bladeShape,{depth:0.034,bevelEnabled:true,bevelThickness:0.005,bevelSize:0.005,bevelSegments:2,steps:1});bladeGeometry.translate(0,0,-0.017);
+const blade = new THREE.Mesh(bladeGeometry,new THREE.MeshStandardMaterial({color:'#dec18b',roughness:0.7}));
 const handle = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8),
+  new THREE.CylinderGeometry(0.018, 0.018, 0.40, 10),
   new THREE.MeshStandardMaterial({ color: '#22313f', roughness: 0.8 })
 );
 batMesh.add(blade, handle);
+for(let y=-0.17;y<0.18;y+=0.022){const rib=new THREE.Mesh(new THREE.TorusGeometry(0.019,0.002,3,10),handle.material);rib.rotation.x=Math.PI/2;rib.position.y=y;batMesh.add(rib);}
 const gloveMat = new THREE.MeshStandardMaterial({color:'#f8f8ef',roughness:0.8});
 [0.055,-0.055].forEach(y => {
   const glove = new THREE.Group();
@@ -379,11 +381,11 @@ spine.position.set(0,-0.5,-0.026);batMesh.add(spine);
 const armMat=new THREE.MeshStandardMaterial({color:'#bb8764',roughness:0.85});
 const sleeveMat=new THREE.MeshStandardMaterial({color:'#19a779',roughness:0.8});
 function limb(mat,radius) {
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,1,8),mat);
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,1-2*radius,5,10),mat);
   mesh.castShadow=true;batterGroup.add(mesh);return mesh;
 }
 const limbs={upperL:limb(sleeveMat,0.061),upperR:limb(sleeveMat,0.061),foreL:limb(armMat,0.043),foreR:limb(armMat,0.043)};
-const frontPad=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.56,0.12),gloveMat);
+const frontPad=new THREE.Mesh(new THREE.CapsuleGeometry(0.085,0.4,4,8),gloveMat);
 const frontShoe=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.1,0.3),sleeveMat);
 const backShoe=frontShoe.clone();batterGroup.add(frontPad,frontShoe,backShoe);
 const observerBody=new THREE.Group();batterGroup.add(observerBody);

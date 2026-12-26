@@ -8,141 +8,14 @@
 <title>CricFun 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<style>
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;overflow:hidden;background:#06110b;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none}
-  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-  .hud{position:fixed;left:0;right:0;pointer-events:none;z-index:10}
-  #top{top:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;font-weight:800;letter-spacing:.5px}
-  .chip{background:rgba(4,18,11,.62);border:1px solid rgba(120,255,170,.25);padding:7px 12px;border-radius:12px;backdrop-filter:blur(6px)}
-  #score{font-size:22px}
-  #overs{font-size:13px;color:#8fd0a8;margin-top:2px;letter-spacing:2px}
-  #wkts{color:#ff7a90}
-  #right{text-align:right;font-size:12px;color:#9fe0b8;line-height:1.5;margin-right:48px}
-  #bottom{bottom:0;padding:0 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px}
-  #timing{display:none;width:min(72vw,340px);height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;position:relative}
-  #timingFill{height:100%;width:0%;background:linear-gradient(90deg,#2aff8b,#b6ff3f);border-radius:99px}
-  #timingPerfect{position:absolute;left:87%;top:0;bottom:0;width:6%;
-    background:linear-gradient(180deg,#fff59a,#ffb703);box-shadow:0 0 12px rgba(255,213,74,.7)}
-  #msg{font-weight:900;font-size:clamp(20px,7vw,40px);text-shadow:0 4px 24px rgba(0,0,0,.65);height:0;opacity:0;transition:opacity .18s}
-  #msg{padding:0 20px;text-align:center;line-height:1.15;margin-bottom:24px}
-  #msg.show{height:auto;opacity:1}
-  #timingFeedback{position:fixed;left:0;right:0;top:22%;z-index:11;text-align:center;pointer-events:none;font-weight:900;font-size:26px;letter-spacing:1px;text-shadow:0 2px 12px rgba(0,0,0,.8);opacity:0;transition:opacity .12s}
-  #timingFeedback.show{opacity:1}
-  #aim{position:fixed;inset:0;pointer-events:none;z-index:9}
-  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 50% 30%,rgba(20,50,35,.92),rgba(3,10,6,.97));
-    backdrop-filter:blur(10px);z-index:20;padding:24px;text-align:center}
-  .overlay.hidden{display:none}
-  .logo{width:min(88vw,470px);height:auto;margin-bottom:6px;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))}
-  .tag{color:#6f9a80;font-size:clamp(11px,3vw,13px);letter-spacing:3px;font-weight:800;text-transform:uppercase;margin-bottom:22px}
-  .btn{appearance:none;border:0;border-radius:999px;padding:17px 52px;font-size:clamp(16px,4.4vw,20px);font-weight:900;
-    letter-spacing:.6px;cursor:pointer;color:#04140a;background:linear-gradient(135deg,#9dffb8,#25d366 55%,#0fa653);
-    box-shadow:0 12px 34px rgba(37,211,102,.38),inset 0 -3px 0 rgba(0,0,0,.18);transition:transform .12s ease;margin-top:4px}
-  .btn:active{transform:scale(.95)}
-  .howto{margin-top:18px;font-size:12.5px;color:#8fb7a0;line-height:1.9;max-width:340px;text-align:left}
-  .howto b{color:#c8ffe0}
-  #endStats{font-size:15px;color:#9fe0b8;line-height:1.9;margin:4px 0 14px}
-  #viewToggle{position:fixed;bottom:80px;right:14px;z-index:20;padding:10px 16px;font-size:12px}
-  #replayBtn{position:fixed;bottom:126px;left:14px;z-index:20;padding:12px 20px;font-size:12px;margin:0;letter-spacing:.5px}
-  #replayBtn.hidden{display:none}
-  #settingsBtn{pointer-events:auto;min-width:44px;min-height:44px;position:fixed;top:10px;right:14px;z-index:20;padding:8px 14px;font-size:11px}
-  .settings-row{display:flex;justify-content:space-between;align-items:center;width:100%;margin:12px 0;padding:0 20px}
-  .settings-label{font-size:13px;color:#8fb7a0;font-weight:600}
-  .settings-toggle{position:relative;width:44px;height:24px;background:rgba(255,255,255,.12);border-radius:999px;cursor:pointer}
-  .settings-toggle .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
-  .settings-toggle.on{background:#9dffb8}
-  .settings-toggle.on .knob{transform:translateX(20px)}
-  .settings-select{background:rgba(4,18,11,.62);border:1px solid rgba(120,255,170,.25);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;width:100%}
-  .mode-btn{appearance:none;border:0;border-radius:8px;padding:14px 24px;font-size:13px;font-weight:600;cursor:pointer;color:#04140a;background:rgba(157,255,184,.15);border:1px solid rgba(157,255,184,.3);margin:6px 0;text-align:left}
-  .mode-btn.active{background:linear-gradient(135deg,#9dffb8,#25d366 55%,#0fa653);border-color:#9dffb8}
-  #bowlingControls{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:16px;right:16px;z-index:12;text-align:center;font-size:13px;color:#fff}
-  .hidden{display:none!important}
-  #bowlRing{position:fixed;left:50%;top:65%;transform:translate(-50%,-50%);border:4px solid #fff;border-radius:50%;pointer-events:none}
-  .pace-buttons{display:flex;justify-content:center;gap:8px;margin-top:10px}
-  .pace-buttons button{min-height:44px;padding:8px 24px;border:1px solid #69bb9b;border-radius:12px;background:#113b2e;color:#fff}
-  .pace-buttons .active{background:#9dffb8;color:#04140a}
-
-  button,select,.mode-btn{min-height:44px}
-  #settingsBtn{color:#d8ffe8;background:#123b2c;border:1px solid #347052;border-radius:12px;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));font-size:20px}
-  #top{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
-  #top>.chip:first-child{max-width:calc(100vw - 168px)}
-  #right{margin-right:50px;min-width:86px;padding:7px 8px}
-  #reqRate{font-size:11px!important;line-height:1.5}
-  #bottom{bottom:calc(env(safe-area-inset-bottom) + 14px)}
-  #msg{font-size:clamp(16px,4.7vw,24px);margin-bottom:12px;max-width:360px;line-height:1.3}
-  body.bowling #bottom{bottom:calc(env(safe-area-inset-bottom) + 112px)}
-  #timingFeedback{top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px);font-size:20px}
-  body.bowling #timingFeedback{bottom:calc(env(safe-area-inset-bottom) + 150px)}
-  .overlay{padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));overflow:auto;gap:8px}
-  .logo{width:min(82vw,380px);max-height:20vh;object-fit:contain;margin-bottom:0}
-  .tag{margin-bottom:8px;letter-spacing:2px}
-  .btn{padding:12px 26px;font-size:16px;margin-top:0;box-shadow:0 6px 18px #0e422e}
-  .howto{line-height:1.55;margin-top:10px;font-size:12px}
-  #practiceBtn{font-size:14px!important;margin-top:0!important}
-  #loadStatus{font-size:12px;color:#9ac8ae}
-  #settingsOverlay{z-index:50;gap:2px}
-  #pauseOverlay{z-index:40}
-  .settings-row{max-width:400px;min-height:44px;margin:2px 0;padding:0 4px;gap:16px}
-  .settings-toggle{height:44px;width:44px;min-width:44px;border:0;background:transparent!important}
-  .settings-toggle::before{content:'';position:absolute;left:0;top:10px;width:44px;height:24px;border-radius:99px;background:#354a41}
-  .settings-toggle.on::before{background:#38d388}
-  .settings-toggle .knob{top:12px;z-index:1}
-  .settings-select{min-height:44px}
-  .mode-btn{color:#d8ffe8;margin:3px 0;padding:10px 16px;min-height:44px}
-  .mode-btn.active{color:#042b19}
-  #settingsOverlay>div[style]{margin-top:4px!important}
-  #settingsOverlay>#viewToggle{position:static;margin:4px 0;padding:10px 22px;font-size:12px;box-shadow:none}
-  #closeSettingsBtn{margin-top:4px!important}
-  #inningsStats{max-width:320px;line-height:1.7;margin:12px 0}
-  #endStats{font-size:14px;line-height:1.5;margin:4px 0;max-height:40vh;overflow:auto}
-  #endStats>div{padding:2px}
-  @media(max-height:500px) and (min-width:600px){
-    .overlay{display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center;gap:6px 20px}
-    .logo{width:270px;max-height:70px;grid-column:1;grid-row:1 / 3}
-    .tag{grid-column:1;grid-row:3;margin:0}
-    #startBtn,#quickBtn,#practiceBtn{grid-column:2;min-width:240px;margin:0!important}
-    #startBtn{grid-row:1}#quickBtn{grid-row:2}#practiceBtn{grid-row:3}
-    #loadStatus{grid-column:1 / 3;grid-row:4}
-    .howto{grid-column:1 / 3;max-width:700px;margin:0}
-    #endTitle{grid-column:2;grid-row:1}#endStats{grid-column:2;grid-row:2 / 4;max-height:150px}#againBtn{grid-column:2;grid-row:4}
-    #settingsOverlay>.tag{grid-column:1 / 3;grid-row:1}
-    #settingsOverlay>.settings-row{max-width:320px;margin:0}
-    #settingsOverlay>div[style]{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column}
-    #settingsOverlay>#viewToggle{grid-column:2;grid-row:5}
-    #closeSettingsBtn{grid-column:2;grid-row:6}
-    #msg{font-size:16px;max-width:500px}
-    #timingFeedback{font-size:16px;bottom:28px}
-    #bowlRing{top:58%}
-  }
-  #settingsBtn{z-index:45}
-
-  .return-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  .return-actions .mode-btn{font-size:11px;padding:8px 12px}
-  #challengeList{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,520px);overflow:auto;max-height:62vh;padding:4px}
-  .challenge-card{min-height:52px;background:#153e30;border:1px solid #337858;border-radius:10px;color:#e4ffed;padding:8px;font-weight:700}
-  .challenge-card:disabled{opacity:.4}
-  #careerStats{font-size:12px;max-width:480px;line-height:1.6;color:#bbdfcd}
-  #nextGoal{font-size:13px;color:#ffd166;max-width:330px;line-height:1.5}
-  #nextBtn,#shareBtn{margin:0;font-size:12px;padding:8px 18px}
-  @media(max-height:500px) and (min-width:600px){
-    .return-actions{grid-column:1;grid-row:4}
-    #startScreen .howto{grid-row:6}
-    #loadStatus{grid-row:5}
-    #endScreen #nextGoal{grid-column:1;grid-row:3}
-    #nextBtn{grid-column:1;grid-row:4}#shareBtn{grid-column:1;grid-row:5}
-    #challengesOverlay{grid-template-columns:1fr 2fr}
-    #challengeList{grid-column:2;grid-row:1 / 5;max-height:82vh;grid-template-columns:1fr 1fr}
-    #closeChallenges{grid-column:1}
-  }
-</style>
+<link rel="stylesheet" href="css/game.css?v=ux2">
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div class="hud" id="top">
-  <div class="chip"><div id="score">0<span style="font-size:13px;color:#8fd0a8">/0</span></div><div id="overs">OVERS 0.0</div><div id="reqRate" style="font-size:11px;color:#ffd166;margin-top:2px;font-weight:700"></div></div>
-  <div class="chip" id="right">BALL <span id="ballNum">0</span><br><span id="best">BEST 0</span><br><span id="wkts" style="color:#ff7a90">0/3 WKTS</span></div>
+  <div class="chip"><div id="score">0<span>/0</span></div><div id="overs">OVERS 0.0</div><div id="reqRate"></div></div>
+  <div class="chip" id="right"><div class="ball-count"><span id="ballNum">12</span><small>BALLS LEFT</small></div><span id="wkts">3 WICKETS</span><span id="best">BEST 0</span></div>
 </div>
 <button id="settingsBtn" title="Settings" aria-label="Settings">⚙</button>
 
@@ -153,22 +26,19 @@
 
 <div class="overlay" id="startScreen">
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
-  <div class="tag">BAT · BOWL · WIN</div>
-  <button class="btn" id="startBtn" disabled>LOADING 3D…</button>
-  <div id="loadStatus" role="status">Loading the 3D pitch…</div>
-  <button class="btn" id="quickBtn">QUICK CHASE · 24 OFF 12</button>
-  <button class="btn" id="practiceBtn" style="background:rgba(157,255,184,.15);border:1px solid rgba(157,255,184,.3);color:#c9ffdb;margin-top:8px">PRACTICE</button>
-<div class="return-actions"><button class="mode-btn" id="challengesBtn">20 CHASES & STATS</button><button class="mode-btn" id="dailyBtn">DAILY CHASE</button></div>
-  <div class="howto">
-    <div><b>WHEN</b> — a ring closes on the ball. Swipe as it turns gold.</div>
-    <div><b>WHERE</b> — swipe towards where you want to hit it. Up = straight, right, left.</div>
-    <div><b>FAST</b> flick = big hit in the air. <b>GENTLE</b> swipe = along the ground. <b>TAP</b> = block.</div>
-  </div>
+  <h1 class="hero-title">Own the crease.</h1>
+  <p class="hero-copy">12 balls to set your total.<br>Then take the ball and defend it.</p>
+  <button class="btn" id="startBtn" disabled>LOADING THE PITCH…</button>
+  <div id="loadStatus" role="status">Preparing your match…</div>
+  <button class="mode-btn" id="dailyBtn"><span>Daily chase<small>A fresh challenge. The same balls for everyone.</small></span></button>
+  <div class="mode-choices"><button class="mode-btn" id="quickBtn">Quick chase</button><button class="mode-btn" id="practiceBtn">Find your touch</button></div>
+  <button class="mode-btn" id="challengesBtn">20 chases &amp; your record →</button>
+  <div class="howto"><b>Swipe</b> to place it. <b>Flick</b> to lift it. <b>Tap</b> to defend.<br>Watch the hand. Pick your moment.</div>
 </div>
 
 <div class="overlay hidden" id="endScreen">
   <img src="cricfun-logo.png" alt="CricFun" class="logo" width="1262" height="347">
-  <h1 id="endTitle" style="font-size:26px;margin:6px 0">Innings Over</h1>
+  <h1 id="endTitle">Innings Over</h1>
   <div id="endStats"></div>
 <div id="nextGoal"></div>
   <button class="btn" id="againBtn">PLAY AGAIN</button>
@@ -181,17 +51,17 @@
 <div class="overlay hidden" id="pauseOverlay"><h1>Paused</h1><button class="btn" id="resumeBtn">Tap to resume</button></div>
 
 <div class="overlay hidden" id="inningsOverlay"><h1>Your turn to bowl</h1><p id="inningsStats"></p><button class="btn" id="bowlBtn">DEFEND YOUR TOTAL</button></div>
-<div id="bowlingControls" class="hidden"><div id="bowlRing" hidden></div><div>Hold · Aim · Release on gold</div><div class="pace-buttons"><button id="pace-slow">Slow</button><button id="pace-medium" class="active">Medium</button><button id="pace-fast">Fast</button></div></div>
+<div id="bowlingControls" class="hidden"><div id="bowlRing" hidden></div><div class="bowling-coach">Hold to run in · Drag to your spot · Release on gold</div><div class="pace-buttons"><button id="pace-slow">Slow</button><button id="pace-medium" class="active">Medium</button><button id="pace-fast">Fast</button></div></div>
 <div class="overlay hidden" id="challengesOverlay"><h1>Short chases</h1><p id="careerStats"></p><div id="challengeList"></div><button class="btn" id="closeChallenges">BACK</button></div>
 <!-- Settings overlay -->
 <div class="overlay hidden" id="settingsOverlay">
   <div class="tag">SETTINGS</div>
   <div class="settings-row">
-    <span class="settings-label">Handedness</span>
+    <span class="settings-label">Left-handed batting</span>
     <button type="button" role="switch" aria-checked="false" aria-label="Left-handed batting" class="settings-toggle" id="handednessToggle"><span class="knob"></span></button>
   </div>
   <div class="settings-row">
-    <span class="settings-label">Helmet View</span>
+    <span class="settings-label">Helmet rim</span>
     <button type="button" role="switch" aria-checked="false" aria-label="Helmet overlay" class="settings-toggle" id="helmetToggle"><span class="knob"></span></button>
   </div>
   <div class="settings-row">
@@ -202,13 +72,13 @@
     <span class="settings-label">Mute Sound</span>
     <button type="button" role="switch" aria-checked="false" aria-label="Mute sound" class="settings-toggle" id="muteToggle"><span class="knob"></span></button>
   </div>
-  <div class="settings-row"><label class="settings-label" for="timingAid">Timing help</label><select id="timingAid" class="settings-select" style="width:130px"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select></div>
-  <div style="margin-top:20px">
-    <div class="mode-btn active" id="modeMatch">Full match · bat, then bowl</div>
-    <div class="mode-btn" id="modeChase">Chase 24 off 12 · 3 wickets</div>
-    <div class="mode-btn" id="modePractice">Practice · Hand-eye & Decision</div>
+  <div class="settings-row"><label class="settings-label" for="timingAid">Timing help</label><select id="timingAid" class="settings-select"><option value="auto">Auto</option><option value="always">Always</option><option value="off">Off</option></select></div>
+  <div class="settings-modes">
+    <button type="button" class="mode-btn active" id="modeMatch">Full match · bat, then bowl</button>
+    <button type="button" class="mode-btn" id="modeChase">Chase 24 off 12 · 3 wickets</button>
+    <button type="button" class="mode-btn" id="modePractice">Practice your shots</button>
   </div>
-  <button class="btn" id="closeSettingsBtn" style="margin-top:20px">CLOSE & PLAY</button>
+  <button class="btn" id="closeSettingsBtn">CLOSE & PLAY</button>
 </div>
 
 <script>
@@ -220,6 +90,6 @@ window.cricfunLoadFailed = function () {
 window.addEventListener('error', window.cricfunLoadFailed, true);
 window.setTimeout(window.cricfunLoadFailed, 12000);
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=ux2"></script>
 </body>
 </html>

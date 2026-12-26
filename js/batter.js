@@ -330,7 +330,7 @@ export class Batter {
 
   updateReset() {
     // Return to stance over 0.5s
-    const progress = Math.min(this.t / 0.5, 1);
+    const progress = Math.min(this.t / 0.65, 1);
     if (progress >= 1) {
       this.state = BatterState.STANCE;
       this.t = 0;

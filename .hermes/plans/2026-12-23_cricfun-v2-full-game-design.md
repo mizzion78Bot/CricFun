@@ -1,3 +1,5 @@
+> Historical plan. For current scope and status, read `docs/CODEX_PROMPT.md`, `docs/FINISH_PLAN.md` and the current code. This file grants no push, merge or publishing permission.
+
 # CricFun v2 — Full Game Design & Product Plan
 ### "Play cricket like Angry Birds plays physics" — batting AND bowling, one game, mobile-first, genuinely fun
 

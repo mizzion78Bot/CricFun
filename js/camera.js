@@ -19,10 +19,10 @@ export class CameraSystem {
     this.fp = {
       // Just behind the crease, so the ball is still in front of the eye when it
       // meets the bat (z = -1). x is mirrored for left-handers.
-      eye: { x: -0.28, y: 1.8, z: 0.9 },
+      eye: { x: -0.28, y: 1.8, z: 0.35 },
       yaw: 0, // radians, + = right
       pitch: 0,
-      bobAmount: 0.02, // 2cm crouch bob
+      bobAmount: 0.005, // 2cm crouch bob
       bobPhase: 0,
       trackingStiffness: 18, // k = 1 - exp(-dt*18)
     };
@@ -42,7 +42,7 @@ export class CameraSystem {
       distance: 6,
       height: 4,
       blendProgress: 0,
-      blendDuration: 0.35, // 350ms blend from follow-through
+      blendDuration: 0.55, // 350ms blend from follow-through
     };
     
     // Current targets (smoothed)
@@ -94,14 +94,15 @@ export class CameraSystem {
   updateFirstPerson(dt, gameState, batter, bowler, ball) {
     const fp = this.fp;
     const eye = this.batterEye();
-    const pose = batPose(batter, ball.pos, -1, {reduceMotion:State.reduceMotion,seed:State.seed});
+    const pose = batPose(batter, ball.pos, -1, {reduceMotion:State.reduceMotion,seed:State.seed,phase:State.phase,length:bowler.length});
     if(!State.reduceMotion && batter.contactQuality==='sweet' && batter.strokeAge>0.12 && batter.strokeAge<0.26) {
       eye.y+=Math.sin((batter.strokeAge-0.12)/0.14*Math.PI*2)*0.012;
     }
+    this.headRoll=pose.tilt.z;
     eye.x += pose.head.x; eye.y += pose.head.y; eye.z += pose.head.z;
     if (!State.reduceMotion) {
       fp.bobPhase += dt * 2;
-      eye.y += Math.sin(fp.bobPhase) * fp.bobAmount;
+      eye.y += Math.sin(fp.bobPhase) * fp.bobAmount * (gameState.phase==='guard'?1:0.25);
     }
 
     // Watch the bowler, then the ball. The head turns only so far while the ball
@@ -112,13 +113,13 @@ export class CameraSystem {
     } else if (gameState.phase === 'flight') {
       target = ball.pos;
     } else if (gameState.phase === 'contact') {
-      target = ball.pos; maxYaw = 2.2; maxUp = 0.7;
+      target = batter.strokeAge<0.27 ? batter.contactPoint : ball.pos; maxYaw = 2.2; maxUp = 0.7;
     }
     if (target) {
       const dx = target.x - eye.x, dz = eye.z - target.z; // the bowler is at -z
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       const yaw = clamp(Math.atan2(dx, dz), -maxYaw, maxYaw);
-      const pitch = clamp(Math.atan2(target.y - eye.y, Math.hypot(dx, dz)), -0.36, maxUp);
+      const pitch = clamp(Math.atan2(target.y - eye.y, Math.hypot(dx, dz)), -0.7, maxUp);
       const k = 1 - Math.exp(-dt * fp.trackingStiffness);
       fp.yaw = this.lerp(fp.yaw, yaw, k);
       fp.pitch = this.lerp(fp.pitch, pitch, k);
@@ -126,9 +127,9 @@ export class CameraSystem {
 
     this.eyeTarget = eye;
     this.lookTarget = {
-      x: eye.x + Math.sin(fp.yaw) * Math.cos(fp.pitch) * 10,
-      y: eye.y + Math.sin(fp.pitch) * 10,
-      z: eye.z - Math.cos(fp.yaw) * Math.cos(fp.pitch) * 10,
+      x: eye.x + Math.sin(fp.yaw) * Math.cos(fp.pitch-pose.tilt.x) * 10,
+      y: eye.y + Math.sin(fp.pitch-pose.tilt.x) * 10,
+      z: eye.z - Math.cos(fp.yaw) * Math.cos(fp.pitch-pose.tilt.x) * 10,
     };
   }
 
@@ -228,6 +229,7 @@ export class CameraSystem {
   applyToThreeCamera() {
     this.camera.position.set(this.eyeTarget.x, this.eyeTarget.y, this.eyeTarget.z);
     this.camera.lookAt(this.lookTarget.x, this.lookTarget.y, this.lookTarget.z);
+    if(this.mode===CameraMode.FIRST)this.camera.rotateZ(this.headRoll||0);
   }
 
   // Project a 3D point to screen coordinates (for grille path checking)
@@ -259,30 +261,8 @@ export class CameraSystem {
     
     this.helmetElement = document.createElement('div');
     this.helmetElement.id = 'helmet-overlay';
-    // NOTE: percentage stops inside repeating-linear-gradient repeat the whole
-    // 62%->70% span across the ENTIRE element (that painted full-screen bars and
-    // hid the pitch). Use a px-period bar tile clipped to the lower 34% via
-    // background-size/position instead.
-    this.helmetElement.style.cssText = `
-      position: fixed; inset: 0; pointer-events: none; z-index: 8;
-      background-image:
-        /* Peak at top — dark brim */
-        linear-gradient(to bottom, rgba(0,0,0,0.55) 0%, transparent 100%),
-        /* Grille bars: thin dark tile, only bottom third */
-        repeating-linear-gradient(
-          to bottom,
-          transparent 0px,
-          transparent 16px,
-          rgba(0,0,0,0.28) 16px,
-          rgba(0,0,0,0.28) 18px
-        );
-      background-size: 100% 6%, 100% 24%;
-      background-position: 0 0, 0 100%;
-      background-repeat: no-repeat, no-repeat;
-      /* Slight vignette around edges for helmet feel */
-      mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
-      -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%);
-    `;
+    this.helmetElement.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:8;background:linear-gradient(#07171055,transparent 5%);box-shadow:inset 14px 0 28px -26px #071710,inset -14px 0 28px -26px #071710';
+    this.helmetElement.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;opacity:.22"><path d="M0 82 Q8 87 25 88 M75 88 Q92 87 100 82 M0 94 Q9 96 22 96 M78 96 Q91 96 100 94" fill="none" stroke="#14281f" stroke-width=".6"/></svg>';
     container.appendChild(this.helmetElement);
   }
 

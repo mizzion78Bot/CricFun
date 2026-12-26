@@ -124,35 +124,14 @@ export class AudioEngine {
   }
 
   generateBatSound(type) {
-    const duration = type === 'sweet' ? 0.12 : type === 'thick' ? 0.15 : 0.08;
-    const sampleRate = this.ctx.sampleRate;
-    const length = sampleRate * duration;
-    const buffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    
-    for (let i = 0; i < length; i++) {
-      const t = i / sampleRate;
-      let env, freq, noiseAmt;
-      
-      if (type === 'sweet') {
-        // Crisp crack - high freq transient + body
-        env = Math.exp(-t * 80);
-        freq = 2200 * Math.exp(-t * 100) + 800;
-        noiseAmt = 0.3 * Math.exp(-t * 50);
-        data[i] = (Math.sin(2 * Math.PI * freq * t) * 0.7 + (Math.random() * 2 - 1) * noiseAmt) * env;
-      } else if (type === 'thick') {
-        // Dull thud - low freq
-        env = Math.exp(-t * 40);
-        freq = 180 * Math.exp(-t * 30) + 80;
-        data[i] = Math.sin(2 * Math.PI * freq * t) * env * 0.6;
-      } else if(type === 'toe') {
-        data[i]=(Math.sin(2*Math.PI*320*t)*0.35+(Math.random()*2-1)*0.15)*Math.exp(-t*95);
-      } else { // edge
-        // Sharp tick
-        env = Math.exp(-t * 200);
-        freq = 4000 * Math.exp(-t * 150);
-        data[i] = Math.sin(2 * Math.PI * freq * t) * env * 0.4;
-      }
+    const duration=type==='sweet'?0.16:type==='edge'?0.065:0.12;
+    const rate=this.ctx.sampleRate,buffer=this.ctx.createBuffer(1,Math.ceil(rate*duration),rate),data=buffer.getChannelData(0);
+    const modes=type==='sweet'?[620,1290,2370]:type==='thick'?[180,410,730]:type==='toe'?[330,890,1660]:[1950,3710,5260];
+    let previous=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/rate,noise=Math.random()*2-1,transient=(noise-previous)*Math.exp(-t*(type==='edge'?260:700));previous=noise;
+      const body=modes.reduce((v,f,j)=>v+Math.sin(2*Math.PI*f*t)*Math.exp(-t*(35+j*32))/(j+1),0);
+      data[i]=(body*0.36+transient*0.3)*(1-Math.exp(-t*6000));
     }
     return buffer;
   }
@@ -204,41 +183,18 @@ export class AudioEngine {
   }
 
   generateFootsteps() {
-    // Rhythmic footsteps
-    const duration = 2.0;
-    const sampleRate = this.ctx.sampleRate;
-    const length = sampleRate * duration;
-    const buffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    
-    for (let i = 0; i < length; i++) {
-      const t = i / sampleRate;
-      // 4 steps per second, accelerating
-      const stepRate = 3 + t * 2;
-      const phase = (t * stepRate) % 1;
-      
-      if (phase < 0.1) {
-        const stepEnv = Math.exp(-phase * 100);
-        data[i] = (Math.random() * 2 - 1) * stepEnv * 0.3;
-      }
-    }
+    const rate=this.ctx.sampleRate,buffer=this.ctx.createBuffer(1,Math.ceil(rate*0.12),rate),data=buffer.getChannelData(0);
+    let filtered=0;
+    for(let i=0;i<data.length;i++){const t=i/rate;filtered=filtered*0.75+(Math.random()*2-1)*0.25;data[i]=(filtered*0.65+Math.sin(2*Math.PI*75*t)*0.18)*Math.exp(-t*48);}
     return buffer;
   }
 
   generateWhoosh() {
-    // Bat swing whoosh
-    const duration = 0.3;
-    const sampleRate = this.ctx.sampleRate;
-    const length = sampleRate * duration;
-    const buffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    
-    for (let i = 0; i < length; i++) {
-      const t = i / sampleRate;
-      const env = Math.sin(Math.PI * t / duration) * 0.5;
-      const noise = (Math.random() * 2 - 1) * 0.1;
-      const pitch = 800 * (1 - t / duration) + 200;
-      data[i] = (Math.sin(2 * Math.PI * pitch * t) * 0.2 + noise) * env;
+    const rate=this.ctx.sampleRate,buffer=this.ctx.createBuffer(1,Math.ceil(rate*0.23),rate),data=buffer.getChannelData(0);
+    let low=0,slow=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/data.length,white=Math.random()*2-1;low+=0.16*(white-low);slow+=0.025*(white-slow);
+      data[i]=(low-slow)*Math.sin(Math.PI*t)**1.5*0.75;
     }
     return buffer;
   }

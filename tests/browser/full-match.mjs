@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.css':'text/css', '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json' };
 const FRAME_MS = 16;
 const MAX_FRAMES_PER_BALL = 1500; // 24 s of game time: far longer than any ball
 

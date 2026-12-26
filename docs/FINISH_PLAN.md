@@ -1,7 +1,7 @@
 # CricFun finish plan
 
 ## Baseline / Step 0
-- Clone: `~/Documents/Codex/2026-12-26/new-chat/CricFun`.
+- Clone: `CricFun/` in the current chat workspace (absolute path reported in chat).
 - Started from clean `feat/bowling`, `76d5a64`; inspected status, graph, branches, instructions and diff.
 - Fetched origin: `origin/main` (`680c8c9`) is already an ancestor. Created local `feat/finish-game`; no main merge needed.
 - `npm ci`: passed, 2 development packages, zero vulnerabilities.
@@ -17,7 +17,7 @@
 4. Bowling/full match — connected and full browser checks passed; AI balance still open. Completed: connect existing bowling/AI/match logic; win/loss/tie and replay/pause/second-match tests.
 5. Match-day layout — implemented, reviewed at all three sizes; real phone remains untested. Completed: consistent figures, visible ball, all screens at 360×640, 390×844, 844×390.
 6. Return play — implemented and full checks passed. Completed: 20 chases, daily, stats, robust saves and tests.
-7. Release readiness — pending: local licensed three.js, offline cache, module split, lint, docs, performance settings.
+7. Release readiness — implemented; final owner UX/real-phone performance review pending. Completed: local licensed three.js, offline cache, module split, lint, docs, performance settings.
 
 ## Defects reproduced and fixes in progress
 - Phone Chromium confirmed settings has `pointer-events: none`, opening it throws on a missing knob, saved mute throws on missing gain, guard resumes incorrectly as flight, and practice leaves the menu visible.
@@ -40,7 +40,7 @@
 - Auto timing help lasts six lifetime balls and fades after successes, reappearing after two misses; Always/Off settings are supported. Existing ring browser checks explicitly choose Always to continue validating ring geometry after this planned rule change.
 - 0.6 s batter-view hold, 0.06 s perfect freeze, <1.5 cm kick (disabled with Reduce Motion), short trail, bounce dust/shadow, bat taps and distinct contact sounds.
 - Full checks: **102 unit tests, 29 browser tests passed**. No real-phone performance measurement yet.
-- Local phone URL given to owner: `http://<this computer's local IP>:8765`; requested batter feel, reason clarity and motion comfort feedback asynchronously, continuing with contest/match work.
+- Local phone URL given to owner: `http://<LAN-IP>:8765`; requested batter feel, reason clarity and motion comfort feedback asynchronously, continuing with contest/match work.
 
 
 ## Contest milestone
@@ -80,3 +80,15 @@
 - Owner tried the LAN phone build and described the UX as very robotic; confirmed this applies to all of it (swing/body, camera, controls, pacing/screens). Batting/UX is **not accepted**, regardless of passing mechanical tests.
 - Release readiness checkpoint: local licensed three.js, offline worker/manifest, scene/screens/loop extraction, pure innings/practice rules, lint and adaptive rendering are implemented. **124 unit tests and lint passed**; focused phone checks for offline full match, 3D failure, mode switching, left-handed wide/replay, and pause in both innings passed (5 tests). Full final suite/docs/screenshots remain.
 - Priority returns to a whole play-loop UX pass: match-first menu, quiet in-play guidance, anticipatory body rhythm, accelerating contact/looser recovery, pitch-linked bowling cue, fuller result/innings presentation and less synthetic sounds. Re-test and ask the owner to judge the revised build; do not claim feel is finished without that review.
+
+
+## Revised UX checkpoint after phone feedback
+- Replaced the menu/HUD/settings/results styling with a match-first layout, clearer score/wickets/balls-left/target, quieter contextual messages, and warm restrained contrast. Practice now shows ten-ball progress instead of the match scoreboard. Mode changes explicitly start the chosen game.
+- Moved the eye closer to the crease and kept delivery tracking in portrait/landscape; softer breath/roll, head held down through contact, no tension zoom, 0.7 s batter-view hold then a gentler chase blend.
+- Rebuilt the continuous swing with curved hand paths, lagging blade, acceleration through contact and slower recovery. Preparation starts at the bowler's gather. Changed sleeves to rounded forms entering from below the frame, attached the bevelled blade to the grip and added grip ridges. Removed visibility popping and central grille clutter.
+- Bowling ring follows the pitch target. Bat contact/wind/footstep sounds rebuilt; footsteps follow the bowler's actual stride. Crowd/feedback/haptics distinguish the player's bowling from the computer batting. Ball-to-ball wait plus preparation is about 2 s; tap still skips it.
+- Stumps and bails now have continuous pure debris motion tied to the paused game clock, rather than a static knocked-over pose.
+- Refreshed and inspected all seven eight-frame shot strips, the actual touch-driven first-person sequence, and three-size screen contact sheets.
+- **127 unit tests, 44 browser tests, lint and clean dependency installation passed.** Reinstalled unit suite also passed. Offline full two-innings match and 3D failure message passed. Real phone comfort/frame rate/haptics and acceptance of the revised UX remain unverified.
+- Owner was given a cache-busting LAN link for the revision. No second phone judgement has arrived yet. Do not equate these tests with acceptance or publish.
+- Final fairness audit next: verify that a daily course stays identical across different player inputs and saved difficulty, not merely the same initial date seed.

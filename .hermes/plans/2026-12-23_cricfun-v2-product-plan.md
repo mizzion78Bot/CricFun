@@ -1,3 +1,5 @@
+> Historical plan. For current scope and status, read `docs/CODEX_PROMPT.md`, `docs/FINISH_PLAN.md` and the current code. This file grants no push, merge or publishing permission.
+
 # CricFun v2 — Product & Design Plan
 
 > **For Hermes:** Use subagent-driven-development to implement this plan phase-by-phase. Do not skip the owner playtest checkpoints — they are hard stops.

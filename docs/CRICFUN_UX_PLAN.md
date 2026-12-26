@@ -1,3 +1,5 @@
+> Historical plan. For current scope and status, read `docs/CODEX_PROMPT.md`, `docs/FINISH_PLAN.md` and the current code. This file grants no push, merge or publishing permission.
+
 # CricFun 3D: "Through the Helmet" plan
 
 Status: PLAN ONLY. Nothing here is implemented. Read `AGENTS.md` first.
