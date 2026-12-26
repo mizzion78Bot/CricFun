@@ -45,5 +45,6 @@ The core match, bowling, pause/settings/practice fixes, chases/daily/stats and o
 - Keep explicit canvas CSS sizing (high-DPI overflow regression), 3D-unavailable message, pointer cancellation, exact-phase pause and separate quick chase.
 - The test HTTP server must serve `.css` as `text/css`; touch tests miss the canvas if styles fail and the page scrolls. The practice delivery counter differs from the match ball counter.
 - Do not praise a missed practice ball as a correct shot. Do not let settings change the mode mid-delivery: closing a newly selected mode starts its full lifecycle.
+- Daily/authored delivery courses must ignore prior hit random draws, saved difficulty and scoring. `random.js` separates streams; `deliveryTier` fixes the course schedule. Preserve the cross-player daily browser regression.
 - `sw.js` cache version and runtime asset list must change for releases. Keep the three.js licence. Do not fetch external art/music or add a CDN dependency.
 - Earlier plans under `.hermes/plans/`, `docs/CRICFUN_UX_PLAN.md` and `docs/CONTRIBUTOR_PLAN.md` are historical, not current scope/permission.

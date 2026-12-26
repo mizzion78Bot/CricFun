@@ -57,8 +57,9 @@ The live site deploys from `main`. **Ask the owner before pushing, merging to `m
 | Integration and controls | `js/main.js`, `js/input.js`, `js/bowlerControl.js` |
 | Pure match and delivery rules | `js/match.js`, `js/physics.js`, `js/bowler.js`, `js/delivery.js` |
 | Pure batting, pose, contact and practice | `js/batter.js`, `js/batPose.js`, `js/shotResult.js`, `js/practice.js` |
-| Pure fielding, difficulty and effects | `js/fielding.js`, `js/difficulty.js`, `js/effects.js` |
+| Pure fielding, difficulty and effects | `js/fielding.js`, `js/difficulty.js`, `js/effects.js`, `js/feedback.js` |
 | Computer and balance models | `js/aiBatter.js`, `js/contest.js`, `js/defenceSimulation.js` |
+| Independent seeded random streams | `js/random.js` |
 | Guidance and saved progress | `js/guidance.js`, `js/progress.js` |
 | Camera and generated audio | `js/camera.js`, `js/audio.js` |
 

@@ -505,3 +505,21 @@ describe('release readiness on a phone',()=>{
   assert.match(await page.locator('#loadStatus').textContent(),/could not load/);assert.equal(await page.locator('#startBtn').isDisabled(),true);await context.close();
  });
 });
+
+
+describe('daily course fairness',()=>{
+ it('different shots and saved difficulty get the same deliveries for the date',async()=>{
+  const courses=[];
+  for(const [wins,shot] of [[0,null],[50,{dx:0,dy:-60,frames:10,offsetMs:0}]]){
+   const g=await openGame({start:false,seed:null,progressSave:JSON.stringify({wins})});await g.page.locator('#dailyBtn').tap();
+   await g.page.evaluate(()=>{window.__cricfun.State.maxWickets=99;});
+   const course=[];
+   for(let i=0;i<5;i++){
+    course.push(await g.page.evaluate(()=>{const b=window.__cricfun.bowler;return {type:b.deliveryType,pace:b.pace,line:b.line,length:b.length};}));
+    await playBall(g,shot);
+   }
+   courses.push(course);assert.deepEqual(g.errors,[]);await g.context.close();
+  }
+  assert.deepEqual(courses[0],courses[1]);
+ });
+});

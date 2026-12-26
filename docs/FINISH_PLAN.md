@@ -1,5 +1,14 @@
 # CricFun finish plan
 
+## Current checkpoint — awaiting revised phone review
+
+- Local implementation is connected through a complete bat-then-bowl match, quick/practice/challenge/daily modes, saved progress, and offline play. Nothing has been pushed, merged or published.
+- **Final checks: 129 unit tests, 45 browser tests, lint and diff whitespace checks passed.** `npm ci` also passed; the reinstalled suite passed before the final RNG-only audit change.
+- The owner rejected the first phone build as robotic. A broader UX/motion/pacing/camera/sound revision is available on the LAN server; its real-phone acceptance is still pending. Do not mark the UX approved from test passes.
+- Untested: real-phone frame rate, comfort of the revised motion, hardware haptics and phone offline installation. Chromium touch emulation, real rendered screen/shot reviews and offline full-match tests are complete.
+- Last measured models: beginner 179/500 wins (35.8%), good 412/500 (82.4%), average total 20 defended 291/500 (58.2%, 27 ties). Treat these as tuning models, not observed human results.
+
+
 ## Baseline / Step 0
 - Clone: `CricFun/` in the current chat workspace (absolute path reported in chat).
 - Started from clean `feat/bowling`, `76d5a64`; inspected status, graph, branches, instructions and diff.
@@ -91,4 +100,15 @@
 - Refreshed and inspected all seven eight-frame shot strips, the actual touch-driven first-person sequence, and three-size screen contact sheets.
 - **127 unit tests, 44 browser tests, lint and clean dependency installation passed.** Reinstalled unit suite also passed. Offline full two-innings match and 3D failure message passed. Real phone comfort/frame rate/haptics and acceptance of the revised UX remain unverified.
 - Owner was given a cache-busting LAN link for the revision. No second phone judgement has arrived yet. Do not equate these tests with acceptance or publish.
-- Final fairness audit next: verify that a daily course stays identical across different player inputs and saved difficulty, not merely the same initial date seed.
+- Final fairness audit completed below: daily courses now stay identical across inputs and saved difficulty, beyond merely sharing the initial date seed.
+
+
+## Final daily fairness audit
+- Separated delivery, contact/result and visual random streams. Hits no longer consume the next ball's random draw. Reset previous-bouncer memory at match start.
+- Daily and authored challenge courses use a fixed ball-number difficulty schedule; saved wins, required rate and prior scoring cannot alter their delivery course. Normal matches/chases retain gentle adaptation.
+- Unreachable deliveries remain wides even if a swing was committed; no legal ball is consumed.
+- Added pure 12-draw stream independence and tier checks plus a phone-browser regression comparing delivery type/pace/line/length across different saved experience and different touch input. Focused daily check passed, then full **129-unit / 45-browser** suites and lint passed, zero skipped tests.
+- Service-worker cache advanced to v5 with CSS and all runtime modules. README/AGENTS and historical-plan notices reflect the current implementation and the open owner UX review.
+
+## Next owner action
+Try the refreshed LAN build (`?build=ux2`) and say whether the whole delivery loop feels natural; identify any remaining robotic or uncomfortable moments. Keep all publication decisions pending until that review. If accepted, request permission before pushing, merging to main or updating the live site.

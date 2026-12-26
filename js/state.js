@@ -46,7 +46,6 @@ export const State = {
   handedness: 'right', // 'right' | 'left'
 
   // Game mode: 'match' (bat, then bowl) | 'chase' (bat only, chase a target) | 'practice'
-  // ('match' is not wired into main.js yet, so the live default stays 'chase')
   gameMode: 'match',
   // Who has the bat: 'bat' = the player, 'bowl' = the AI. The score above is theirs.
   innings: 'bat',

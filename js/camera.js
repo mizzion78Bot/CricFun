@@ -22,7 +22,7 @@ export class CameraSystem {
       eye: { x: -0.28, y: 1.8, z: 0.35 },
       yaw: 0, // radians, + = right
       pitch: 0,
-      bobAmount: 0.005, // 2cm crouch bob
+      bobAmount: 0.005, // 5mm settled breath
       bobPhase: 0,
       trackingStiffness: 18, // k = 1 - exp(-dt*18)
     };
@@ -42,7 +42,7 @@ export class CameraSystem {
       distance: 6,
       height: 4,
       blendProgress: 0,
-      blendDuration: 0.55, // 350ms blend from follow-through
+      blendDuration: 0.55, // gentle blend from follow-through
     };
     
     // Current targets (smoothed)

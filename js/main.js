@@ -19,7 +19,8 @@ import {CHASES,loadProgress,saveProgress,dailyChase,finishProgress,shareDaily,ge
 import { recordTiming } from './guidance.js';
 import { nearestFielders, playableCatch, runningScore } from './fielding.js';
 import {movementFor,predictDelivery} from './delivery.js';
-import {timingHelp,difficultyFor} from './difficulty.js';
+import {randomStreams} from './random.js';
+import {timingHelp,deliveryTier} from './difficulty.js';
 import { shapeContact } from './shotResult.js';
 import {BowlerControl, RUNUP_TIME, MIN_HOLD_MS, targetOnPitch, planDelivery, PACES} from './bowlerControl.js';
 import {decideSwing} from './aiBatter.js';
@@ -46,11 +47,9 @@ let repeatCount = 0;
 State.ball = ball;
 
 // RNG for deterministic deliveries
-let rngSeed = 1;
-function rng() {
-  rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0;
-  return rngSeed / 0x100000000;
-}
+let streams=randomStreams(1);
+function rng() {return streams.delivery();}
+function resultRandom() {return streams.result();}
 
 // ===== INPUT =====
 function onSwingCommit(data) {
@@ -103,7 +102,8 @@ function startMatch() {
   document.getElementById('pauseOverlay').classList.add('hidden');
   const querySeed = new URLSearchParams(location.search).get('seed');
   State.seed = querySeed !== null ? Number(querySeed) >>> 0 : State.challenge?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
-  rngSeed = State.seed;
+  streams=randomStreams(State.seed);
+  bowler.lastWasBouncer=false;
   clock.clear(); clock.freeze = 0; clock.accumulator = 0;
   loop.resetTime();
   camera.fov = innerHeight > innerWidth ? 62 : 50;
@@ -140,7 +140,7 @@ function nextBall() {
   trailIndex = 0;
 
   // Select delivery
-  bowler.selectDelivery(State.balls + 1, rng, Math.max(State.gameMode === 'chase' ? State.stakesTier() : 0,Math.floor(difficultyFor(progress,State.balls)*3)));
+  bowler.selectDelivery(State.balls + 1, rng, deliveryTier({challenge:State.challenge,ballNumber:State.balls+1,adaptiveTier:State.gameMode==='chase'?State.stakesTier():0,progress}));
   batter.timingAssist=timingHelp(teaching.misses);
 
   // Reset bowler/batter
@@ -176,8 +176,7 @@ function nextBall() {
   });
 }
 
-// The physics releases the ball lower than the drawn hand. Blend the drawn ball
-// from the hand onto its real path over the first quarter second.
+// Keep the drawn release hand offset available while the ball enters its simulated path.
 const releaseOffset = new THREE.Vector3();
 function placeBallMesh() {
   ballMesh.position.copy(ball.pos);
@@ -212,7 +211,7 @@ function releaseBall() {
     const prediction=predictDelivery(handPos,vel,bowler.deliveryType);
     const paceChanged=previousDelivery && Math.abs(previousDelivery.pace-bowler.pace)>4;
     repeatCount=previousDelivery?.type===bowler.deliveryType?repeatCount+1:0;
-    const choice=decideSwing({deliveryType:bowler.deliveryType,line:prediction.at.x,onStumps:Math.abs(prediction.at.x)<0.15,repeats:repeatCount,paceChanged,speed:bowler.pace},aiDifficultyFromRuns(match.playerBatRuns,AI_PAR_TOTAL),rng,Math.min(1,(State.target-State.runs)/(State.maxBalls-State.balls)/6));
+    const choice=decideSwing({deliveryType:bowler.deliveryType,line:prediction.at.x,onStumps:Math.abs(prediction.at.x)<0.15,repeats:repeatCount,paceChanged,speed:bowler.pace},aiDifficultyFromRuns(match.playerBatRuns,AI_PAR_TOTAL),resultRandom,Math.min(1,(State.target-State.runs)/(State.maxBalls-State.balls)/6));
     previousDelivery={type:bowler.deliveryType,pace:bowler.pace};
     if(choice.swing && !prediction.wide) after(Math.max(0,prediction.time-0.12+choice.timingErrorMs/1000),()=>{
       if(State.phase===Phases.FLIGHT)batter.commitSwing(choice.direction,choice.power,clock.now);
@@ -315,10 +314,11 @@ function resolveContact() {
   const batFace = batter.takeContact();
   if (batFace) {
     // Swing but way off the ball -> miss (ball carries on to the keeper)
-    if (batFace.quality === 'miss') {
+    if (batFace.quality === 'miss' || State.deliveryWide) {
       if (!State.missAnnounced) {
         State.missAnnounced = true;
         showTimingFeedback(batFace.timingError, 'miss');
+        if(State.deliveryWide)feedbackEl.textContent='Out of reach';
       }
       return;
     }
@@ -326,7 +326,7 @@ function resolveContact() {
 
     // Contact occurred!
     State.phase = Phases.CONTACT;
-    const shaped = shapeContact(batFace,bowler.deliveryType,rng());
+    const shaped = shapeContact(batFace,bowler.deliveryType,resultRandom());
     State.hitInfo = shaped;
     State.lastReason = shaped.reason;
     if(!State.isBowling() && State.gameMode!=='practice') {
@@ -927,7 +927,7 @@ canvas.addEventListener('pointerup',e=>{
   if(!bowlingPointer||bowlingPointer.id!==e.pointerId)return;
   if(clock.now*1000-bowlingControl.dragStartTime<MIN_HOLD_MS){bowler.reset();State.phase=Phases.GUARD;prepareBowlingBall();return;}
   const release=bowlingControl.release(bowlingPointer.dx,bowlingPointer.dy,clock.now*1000);
-  const delivery=planDelivery(release,bowlingPace,rng);bowler.setDelivery(delivery);bowler.holdBall=false;
+  const delivery=planDelivery(release,bowlingPace,resultRandom);bowler.setDelivery(delivery);bowler.holdBall=false;
   if(release.quality==='sweet')vibrate(12);
   showMessage(`${release.quality==='sweet'?'Perfect release':release.timingErrorMs<0?'Early release':'Late release'} · ${delivery.label}`,1200);
   bowlingPointer=null;
