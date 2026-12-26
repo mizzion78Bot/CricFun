@@ -44,11 +44,11 @@
   #viewToggle{position:fixed;bottom:80px;right:14px;z-index:20;padding:10px 16px;font-size:12px}
   #replayBtn{position:fixed;bottom:126px;left:14px;z-index:20;padding:12px 20px;font-size:12px;margin:0;letter-spacing:.5px}
   #replayBtn.hidden{display:none}
-  #settingsBtn{position:fixed;top:10px;right:14px;z-index:20;padding:8px 14px;font-size:11px}
+  #settingsBtn{pointer-events:auto;min-width:44px;min-height:44px;position:fixed;top:10px;right:14px;z-index:20;padding:8px 14px;font-size:11px}
   .settings-row{display:flex;justify-content:space-between;align-items:center;width:100%;margin:12px 0;padding:0 20px}
   .settings-label{font-size:13px;color:#8fb7a0;font-weight:600}
   .settings-toggle{position:relative;width:44px;height:24px;background:rgba(255,255,255,.12);border-radius:999px;cursor:pointer}
-  .settings-toggle.knob{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
+  .settings-toggle .knob{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
   .settings-toggle.on{background:#9dffb8}
   .settings-toggle.on .knob{transform:translateX(20px)}
   .settings-select{background:rgba(4,18,11,.62);border:1px solid rgba(120,255,170,.25);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;width:100%}
@@ -92,6 +92,8 @@
 
 <button class="btn hidden" id="replayBtn">▶ REPLAY</button>
 
+<div class="overlay hidden" id="pauseOverlay"><h1>Paused</h1><button class="btn" id="resumeBtn">Tap to resume</button></div>
+
 <!-- Settings overlay -->
 <div class="overlay hidden" id="settingsOverlay">
   <div class="tag">SETTINGS</div>
@@ -105,11 +107,11 @@
   </div>
   <div class="settings-row">
     <span class="settings-label">Reduce Motion</span>
-    <div class="settings-toggle" id="reduceMotionToggle"></div>
+    <div class="settings-toggle" id="reduceMotionToggle"><div class="knob"></div></div>
   </div>
   <div class="settings-row">
     <span class="settings-label">Mute Sound</span>
-    <div class="settings-toggle" id="muteToggle"></div>
+    <div class="settings-toggle" id="muteToggle"><div class="knob"></div></div>
   </div>
   <div style="margin-top:20px">
     <div class="mode-btn active" id="modeChase">Chase 24 off 12 · 3 wickets</div>

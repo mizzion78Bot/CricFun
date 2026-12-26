@@ -230,7 +230,7 @@ export class Batter {
     // Cross-bat to yorker raises edge chance
     const isCrossBat = this.shotType === ShotType.CUT || this.shotType === ShotType.PULL || this.shotType === ShotType.SWEEP;
     const isYorkerish = ballPos && ballPos.y < 0.5;
-    if (isCrossBat && isYorkerish && Math.random() < 0.30) {
+    if (isCrossBat && isYorkerish && this.timingError > 80) {
       this.edge = true;
     }
 

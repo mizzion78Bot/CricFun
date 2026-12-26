@@ -1,7 +1,7 @@
 // main.js - Main game loop, renderer, integration
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
-import { CFG, Ball, stepBall, isSix, isFour, exitVelocity, timeToBat } from './physics.js';
+import { CFG, Ball, stepBall, isSix, isFour, exitVelocity, timeToBat, hitsStumps } from './physics.js';
 import { State, Phases } from './state.js';
 import { Bowler, BowlerState, DeliveryType } from './bowler.js';
 import { Batter, ShotType, BatterState } from './batter.js';
@@ -9,6 +9,8 @@ import { CameraSystem, CameraMode } from './camera.js';
 import { batPose } from './batPose.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
+import { GameClock } from './clock.js';
+const clock = new GameClock();
 
 // ===== RENDERER SETUP =====
 const canvas = document.getElementById('c');
@@ -251,6 +253,7 @@ let umpire = null, umpireArmL = null, umpireArmR = null;
   const armR = new THREE.Mesh(armGeo, umpMat); armR.position.set(0.3, 1.28, 0); armR.rotation.z = -0.25; umpire.add(armR);
   umpire.position.set(-2.6, 0, -18.6);
   umpire.rotation.y = 0.3;
+  umpireArmL = armL; umpireArmR = armR;
   scene.add(umpire);
 })();
 
@@ -445,7 +448,7 @@ function onSwingCommit(data) {
   if (State.phase !== 'flight') return;
   if (!batter.canCommit()) return;
   
-  batter.commitSwing(data.direction, data.power, data.commitTime / 1000);
+  batter.commitSwing(data.direction, data.power, clock.now);
   audio.playWhoosh();
 }
 
@@ -510,30 +513,29 @@ document.body.appendChild(feedbackEl);
 // ===== GAME LOGIC =====
 let lastTime = 0;
 let loopRunning = false;
-let hitStopTimer = 0;
-let hitStopDuration = 0;
 
 // ===== GAME-CLOCK TIMERS (no gameplay setTimeout) =====
-let gameTimers = [];
-function after(sec, fn) { gameTimers.push({ at: (performance.now() / 1000) + sec, fn }); }
-function clearTimers() { gameTimers = []; }
-function runTimers() {
-  const now = performance.now() / 1000;
-  for (let i = gameTimers.length - 1; i >= 0; i--) {
-    if (now >= gameTimers[i].at) {
-      const tmr = gameTimers.splice(i, 1)[0];
-      try { tmr.fn(); } catch (err) { console.error(err); }
-    }
-  }
-}
+function after(sec, fn) { return clock.after(sec, fn); }
+function clearTimers() { clock.clear(); }
 function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
 function startMatch() {
   State.resetMatch();
-  rngSeed = State.seed || 1;
+  const querySeed = new URLSearchParams(location.search).get('seed');
+  State.seed = querySeed !== null ? Number(querySeed) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
+  rngSeed = State.seed;
+  clock.clear(); clock.freeze = 0; clock.accumulator = 0;
+  lastTime = performance.now();
+  camera.fov = innerHeight > innerWidth ? 62 : 50;
+  camera.updateProjectionMatrix();
+  cameraSystem.fp.yaw = 0; cameraSystem.fp.pitch = 0;
+  startScreen.classList.add('hidden'); endScreen.classList.add('hidden');
+  audio.init();
+  State.practice.active = State.gameMode === 'practice';
+  State.practice.ballsCompleted = 0; State.practice.decisionLog = [];
   lastStakesTier = 0;
   State.phase = Phases.GUARD;
-  nextBall();
+  if (State.practice.active) startPracticeBall(); else nextBall();
   if (!loopRunning) {
     loopRunning = true;
     requestAnimationFrame(animate);
@@ -543,7 +545,7 @@ function startMatch() {
 function nextBall() {
   clearTimers();
   State.missAnnounced = false;
-  State.missAnnounced = false;
+  restoreStumps();
   State.resetBall();
   State.trajectory = [];
   State.replaySamples = null;
@@ -581,7 +583,7 @@ function nextBall() {
   after(0.8, () => {
     if (State.phase === Phases.GUARD) {
       State.phase = Phases.RUNUP;
-      State.ballStartTime = performance.now() / 1000;
+      State.ballStartTime = clock.now;
       audio.playFootsteps();
     }
   });
@@ -593,7 +595,7 @@ const releaseOffset = new THREE.Vector3();
 function placeBallMesh() {
   ballMesh.position.copy(ball.pos);
   if (State.phase === Phases.FLIGHT) {
-    const left = 1 - (performance.now() / 1000 - State.releaseTime) / 0.25;
+    const left = 1 - (clock.now - State.releaseTime) / 0.25;
     if (left > 0) ballMesh.position.addScaledVector(releaseOffset, left);
   }
 }
@@ -610,7 +612,7 @@ function releaseBall() {
   ballMesh.visible = true;
 
   State.phase = Phases.FLIGHT;
-  State.releaseTime = performance.now() / 1000;
+  State.releaseTime = clock.now;
   State.ballStartTime = State.releaseTime;
   State.trajectory = [{ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }];
   bowlerParts.hand.getWorldPosition(releaseOffset).sub(ball.pos);
@@ -619,13 +621,13 @@ function releaseBall() {
   // Highlight ball at release
   ballMesh.material.emissive.setHex(0xffff00);
   ballMesh.material.emissiveIntensity = 1;
-  setTimeout(() => {
-    ballMesh.material.emissiveIntensity = 0;
-  }, 80);
+  after(0.08, () => { ballMesh.material.emissiveIntensity = 0; });
 }
 
 function updateBall(dt) {
+  const before = { ...ball.pos };
   stepBall(ball, dt);
+  if (State.hitInfo?.quality === 'sweet') addTrailPoint(ball.pos);
   placeBallMesh();
 
   // Record trajectory for replay
@@ -647,8 +649,7 @@ function updateBall(dt) {
       if (State.phase !== Phases.FLIGHT) return;
     }
     // Stumps hit (bowled)
-    if (ball.pos.z >= -0.1 && ball.pos.z <= 0.1 &&
-        Math.abs(ball.pos.x) <= 0.114 && ball.pos.y <= 0.711) {
+    if (hitsStumps(before, ball.pos, ball.radius)) {
       onBowled();
       return;
     }
@@ -684,7 +685,7 @@ function updateBall(dt) {
   // Ball dies in the field -> running between wickets
   const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
   const grounded = ball.pos.y <= ball.radius + 0.08;
-  if ((grounded && speed < 1.1) || performance.now() / 1000 - State.chaseStart > 7) {
+  if ((grounded && speed < 1.1) || clock.now - State.chaseStart > 7) {
     const dist = Math.hypot(ball.pos.x, ball.pos.z);
     onRuns(dist < 26 ? 1 : dist < 46 ? 2 : 3);
   }
@@ -692,7 +693,7 @@ function updateBall(dt) {
 
 // When the ball reaches the bat, worked out from where it is now.
 function idealContactTime() {
-  return performance.now() / 1000 + timeToBat(ball);
+  return clock.now + timeToBat(ball);
 }
 
 function checkContact(dt) {
@@ -728,8 +729,7 @@ function resolveContact() {
 
     // Hit stop
     if (batFace.quality === 'sweet') {
-      hitStopDuration = 0.06;
-      hitStopTimer = hitStopDuration;
+      clock.freeze = 0.06;
       // Add trail
       addTrailPoint(ball.pos);
     }
@@ -746,7 +746,7 @@ function resolveContact() {
       if (State.phase !== Phases.CONTACT) return;
       cameraSystem.setMode(CameraMode.CHASE);
       State.phase = Phases.CHASE;
-      State.chaseStart = performance.now() / 1000;
+      State.chaseStart = clock.now;
       fieldersTargetBall();
     });
   }
@@ -804,11 +804,11 @@ function umpireSignal(type) {
   } else if (type === 'dot') {
     armL.position.set(-0.42, 1.45, 0); armL.rotation.z = 1.25;
   }
-  if (umpireTimer) clearTimeout(umpireTimer);
-  umpireTimer = setTimeout(() => {
+  if (umpireTimer) clock.cancel(umpireTimer);
+  umpireTimer = after(1.7, () => {
     armL.position.set(-0.3, 1.28, 0); armL.rotation.set(0, 0, 0.25);
     armR.position.set(0.3, 1.28, 0);  armR.rotation.set(0, 0, -0.25);
-  }, 1700);
+  });
 }
 
 // ===== REPLAY =====
@@ -835,7 +835,7 @@ function startReplay() {
 function updateReplay(dt) {
   replayT += dt;
   const s = State.replaySamples;
-  const i = Math.min(s.length - 1, Math.floor(replayT * 60));
+  const i = Math.min(s.length - 1, Math.floor(replayT * 120));
   const p0 = s[i];
   ballMesh.position.set(p0.x, p0.y, p0.z);
   const p1 = s[Math.min(s.length - 1, i + 10)];
@@ -941,6 +941,7 @@ function onBeaten() {
 }
 
 function checkOver() {
+  if (State.gameMode === 'practice') { startPracticeBall(); return; }
   State.balls++;
   State.deliveryIndex++;
   if (State.isWin() || State.isOver()) {
@@ -961,16 +962,21 @@ function checkOver() {
 }
 
 function resetStumps() {
-  // Stumps are static mesh - just ensure they're upright
-  stumpsGroup.rotation.set(0, 0, 0);
+  stumpsGroup.children.forEach((part, i) => {
+    part.rotation.z += (i % 2 ? -1 : 1) * (i < 3 ? 0.35 : 1.8);
+    part.position.y += i < 3 ? 0 : 0.3;
+    part.position.z += i < 3 ? 0.12 : 0.5;
+  });
 }
 
+const stumpRest = stumpsGroup.children.map(p => ({position:p.position.clone(), rotation:p.rotation.clone()}));
+function restoreStumps() { stumpsGroup.children.forEach((p,i) => {p.position.copy(stumpRest[i].position);p.rotation.copy(stumpRest[i].rotation);}); }
 let messageTimer = null;
 function showMessage(text, duration) {
   msgEl.textContent = text;
   msgEl.classList.add('show');
-  clearTimeout(messageTimer);
-  if (duration) messageTimer = setTimeout(() => msgEl.classList.remove('show'), duration);
+  clock.cancel(messageTimer);
+  if (duration) messageTimer = after(duration / 1000, () => msgEl.classList.remove('show'));
 }
 
 let feedbackTimer = null;
@@ -980,8 +986,8 @@ function showTimingFeedback(errorMs, quality) {
   feedbackEl.textContent = { sweet: 'PERFECT', good: `GOOD · a bit ${side.toLowerCase()}`, ok: side, miss: `TOO ${side}` }[quality];
   feedbackEl.style.color = colors[quality];
   feedbackEl.classList.add('show');
-  clearTimeout(feedbackTimer);
-  feedbackTimer = setTimeout(() => feedbackEl.classList.remove('show'), 1100);
+  clock.cancel(feedbackTimer);
+  feedbackTimer = after(1.1, () => feedbackEl.classList.remove('show'));
 }
 
 let lastStakesTier = 0;
@@ -1012,7 +1018,7 @@ function updateRequiredRate() {
       reqRateEl.style.transition = 'transform .3s ease';
       reqRateEl.style.transform = 'scale(1)';
     });
-    if (tier === 3) {
+    if (tier === 3 && !State.reduceMotion) {
       camera.fov = Math.max(48, camera.fov - 6); // slightly tighter FOV for tension
       camera.updateProjectionMatrix();
     }
@@ -1121,38 +1127,24 @@ function updateFielders(dt) {
 }
 
 function addTrailPoint(pos) {
+  if (trailIndex >= 50) { trailPositions.copyWithin(0, 3); trailIndex = 49; }
   trailPositions[trailIndex * 3] = pos.x;
   trailPositions[trailIndex * 3 + 1] = pos.y;
   trailPositions[trailIndex * 3 + 2] = pos.z;
-  trailIndex = (trailIndex + 1) % 50;
-  trailLine.geometry.setDrawRange(0, Math.min(trailIndex + 1, 50));
+  trailIndex++;
+  trailLine.geometry.setDrawRange(0, trailIndex);
   trailLine.geometry.attributes.position.needsUpdate = true;
 }
 
 // ===== MAIN LOOP =====
-function animate(time) {
-  requestAnimationFrame(animate);
-  
-  // The hit pause freezes the game (dt = 0), so it must count down in real time.
-  const realDt = Math.max(0, Math.min((time - lastTime) / 1000, 1/30));
-  const dt = hitStopTimer > 0 ? 0 : realDt;
-  hitStopTimer = Math.max(0, hitStopTimer - realDt);
-  lastTime = time;
-  
-  if (State.phase === 'replay') {
-    updateReplay(dt);
-    updateUI();
-    renderer.render(scene, camera);
-    return;
-  }
-
-  // Update game logic
-  if (State.phase !== Phases.MENU && State.phase !== Phases.OVER && State.phase !== Phases.PAUSED) {
-    runTimers();
+const previousBall = { ...ball.pos };
+function simulate(dt) {
+  Object.assign(previousBall, ball.pos);
+  if (State.phase === 'replay') { updateReplay(dt); return; }
     // Bowler
     // Bowls once, then waits at the crease until the next ball
     if (bowler.state !== BowlerState.MARK || State.phase === Phases.GUARD || State.phase === Phases.RUNUP) {
-      bowler.update(dt, performance.now() / 1000 - State.ballStartTime);
+      bowler.update(dt, clock.now - State.ballStartTime);
     }
     
     // Release ball, once per delivery. The bowler's animation loops, so without the
@@ -1184,12 +1176,20 @@ function animate(time) {
     
     // Camera
     cameraSystem.update(dt, State, batter, bowler, ball);
+}
+function animate(time) {
+  requestAnimationFrame(animate);
+  const elapsed = Math.max(0, (time - lastTime) / 1000);
+  lastTime = time;
+  const stopped = [Phases.MENU, Phases.OVER, Phases.PAUSED].includes(State.phase);
+  clock.advance(elapsed, simulate, stopped);
+  if ([Phases.FLIGHT, Phases.CONTACT, Phases.CHASE].includes(State.phase)) {
+    ballMesh.position.set(
+      previousBall.x + (ball.pos.x - previousBall.x) * clock.alpha,
+      previousBall.y + (ball.pos.y - previousBall.y) * clock.alpha,
+      previousBall.z + (ball.pos.z - previousBall.z) * clock.alpha);
   }
-  
-  // Update UI
   updateUI();
-  
-  // Render
   updateDeliveryCue();
   renderer.render(scene, camera);
 }
@@ -1214,8 +1214,7 @@ replayBtn.addEventListener('click', (e) => { e.stopPropagation(); startReplay();
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyV') onViewToggle();
   if (e.code === 'Escape' && State.phase !== Phases.MENU && State.phase !== Phases.OVER) {
-    State.phase = State.phase === Phases.PAUSED ? Phases.FLIGHT : Phases.PAUSED;
-    showMessage(State.phase === Phases.PAUSED ? 'Paused' : 'Resumed', 500);
+    if (State.phase === Phases.PAUSED) resumeGame(); else pauseGame();
   }
 });
 
@@ -1237,14 +1236,27 @@ window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 onResize();
 
-// Visibility change - pause
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && State.phase !== Phases.MENU && State.phase !== Phases.OVER) {
-    State.phase = Phases.PAUSED;
-  }
-});
+// Preserve the exact phase and the remaining simulation time on every interruption.
+const pauseOverlay = document.getElementById('pauseOverlay');
+function pauseGame() {
+  if ([Phases.MENU, Phases.OVER, Phases.PAUSED].includes(State.phase)) return;
+  State.pausedPhase = State.phase; State.phase = Phases.PAUSED;
+  input.pointer.down = false;
+  pauseOverlay.classList.remove('hidden');
+  audio.ctx?.suspend();
+}
+function resumeGame() {
+  if (State.phase !== Phases.PAUSED || !settingsOverlay.classList.contains('hidden')) return;
+  State.phase = State.pausedPhase; State.pausedPhase = null;
+  lastTime = performance.now(); clock.accumulator = 0;
+  pauseOverlay.classList.add('hidden'); audio.unlock();
+}
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
 // Settings from localStorage
+State.reduceMotion = localStorage.getItem('cricfun3d_reduceMotion') === 'true';
+State.helmetOn = localStorage.getItem('cricfun3d_helmet') !== 'false';
 const savedMuted = localStorage.getItem('cricfun3d_muted');
 if (savedMuted === 'true') audio.setMuted(true);
 
@@ -1280,6 +1292,7 @@ function toggleSettingsEl(el, on) {
 
 settingsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
+  pauseGame();
   settingsOverlay.classList.remove('hidden');
   // Sync toggles with state
   toggleSettingsEl(handednessToggle, State.handedness === 'left');
@@ -1293,6 +1306,7 @@ settingsBtn.addEventListener('click', (e) => {
 closeSettingsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   settingsOverlay.classList.add('hidden');
+  resumeGame();
   // Save settings
   localStorage.setItem('cricfun3d_handedness', State.handedness);
   localStorage.setItem('cricfun3d_view', playerView);
@@ -1361,6 +1375,7 @@ function startPracticeMode() {
   State.practice.active = true;
   State.practice.ballsCompleted = 0;
   State.practice.decisionLog = [];
+  pauseOverlay.classList.add('hidden');
   startMatch();
   showMessage('PRACTICE · Watch → Decide → Commit → Hit', 2000);
 }
@@ -1374,10 +1389,13 @@ function startPracticeBall() {
   State.practice.currentDelivery = null;
   State.practice.awaitingDecision = false;
   
+  clearTimers();
+  State.trajectory = []; State.replaySamples = null; replayBtn.classList.add('hidden');
+  showPlayerView(); restoreStumps();
   // Select a random delivery for practice
   const types = Object.values(DeliveryType);
-  const deliveryType = types[Math.floor(Math.random() * types.length)];
-  const pace = 20 + Math.random() * 15;
+  const deliveryType = types[Math.floor(rng() * types.length)];
+  const pace = 20 + rng() * 15;
   
   State.practice.currentDelivery = { type: deliveryType, pace };
   
@@ -1403,7 +1421,7 @@ function startPracticeBall() {
   after(0.6, () => {
     if (State.phase === Phases.GUARD) {
       State.phase = Phases.RUNUP;
-      State.ballStartTime = performance.now() / 1000;
+      State.ballStartTime = clock.now;
       audio.playFootsteps();
     }
   });
@@ -1430,28 +1448,8 @@ function showPracticeResults() {
   
   endStats.innerHTML = logHtml;
   endScreen.classList.remove('hidden');
-  hud.classList.remove('on');
+  document.getElementById('top').classList.remove('on');
 }
-
-// Modify startMatch to support practice mode
-const origStartMatch = startMatch;
-startMatch = function() {
-  if (State.gameMode === 'practice' && !State.practice.active) {
-    startPracticeBall();
-    return;
-  }
-  origStartMatch();
-};
-
-// Modify checkOver to support practice mode
-const origCheckOver = checkOver;
-checkOver = function() {
-  if (State.gameMode === 'practice') {
-    startPracticeBall();
-    return;
-  }
-  origCheckOver();
-};
 
 // Show start screen
 startBtn.disabled = false;
@@ -1459,4 +1457,4 @@ startBtn.textContent = 'PLAY';
 document.getElementById('loadStatus').textContent = 'Ready to play';
 
 // Expose for debugging
-window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay };
+window.__cricfun = { State, ball, batter, bowler, camera: cameraSystem, audio, rng, onBoundary, onCaught, onBowled, onRuns, startReplay, clock, pauseGame, resumeGame };

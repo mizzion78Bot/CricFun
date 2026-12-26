@@ -151,3 +151,10 @@ describe('physics', () => {
     assert.strictEqual(ball.bouncedSinceHit, false);
   });
 });
+
+it('swept stump check catches a ball that crosses the entire wicket in one step', async () => {
+  const {hitsStumps}=await import('../js/physics.js');
+  assert.equal(hitsStumps({x:0,y:0.4,z:-0.2},{x:0,y:0.4,z:0.2},0.036),true);
+  assert.equal(hitsStumps({x:0.5,y:0.4,z:-0.2},{x:0.5,y:0.4,z:0.2},0.036),false);
+  assert.equal(hitsStumps({x:0,y:1,z:-0.2},{x:0,y:1,z:0.2},0.036),false);
+});

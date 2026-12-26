@@ -24,10 +24,11 @@ export class AudioEngine {
   }
 
   async init() {
+    if (this.ctx) { this.unlock(); return; }
     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.masterGain = this.ctx.createGain();
     this.masterGain.connect(this.ctx.destination);
-    this.masterGain.gain.value = 0.7;
+    this.masterGain.gain.value = this.muted ? 0 : 0.7;
     
     this.ambienceGain = this.ctx.createGain();
     this.ambienceGain.connect(this.masterGain);
@@ -45,7 +46,7 @@ export class AudioEngine {
   }
 
   unlock() {
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx?.state === 'suspended') {
       this.ctx.resume();
     }
   }
@@ -304,7 +305,8 @@ export class AudioEngine {
   }
 
   playFootsteps(rate = 1) {
-    // Not implemented: would need playback rate control
+    const source = this.play('footsteps', { gain: 0.45 });
+    if (source) source.playbackRate.value = rate;
   }
 
   playWhoosh() {
@@ -313,7 +315,7 @@ export class AudioEngine {
 
   setMuted(muted) {
     this.muted = muted;
-    this.masterGain.gain.value = muted ? 0 : 0.7;
+    if (this.masterGain) this.masterGain.gain.value = muted ? 0 : 0.7;
   }
 
   setMasterVolume(vol) {

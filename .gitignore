@@ -6,3 +6,5 @@ test_*.js
 *.bak
 logo-start-*.png
 verify_logo.js
+
+work/

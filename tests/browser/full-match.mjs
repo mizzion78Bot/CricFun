@@ -39,7 +39,7 @@ after(async () => {
   server?.close();
 });
 
-async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 } } = {}) {
+async function openGame({ handedness = 'right', viewport = { width: 390, height: 844 }, muted = false, start = true, fps = null } = {}) {
   const context = await browser.newContext({
     viewport, hasTouch: true, isMobile: true,
   });
@@ -48,18 +48,20 @@ async function openGame({ handedness = 'right', viewport = { width: 390, height:
   page.on('pageerror', err => errors.push(String(err)));
   page.on('console', msg => { if (msg.type() === 'error' && !msg.text().includes('404')) errors.push(msg.text()); });
   await page.clock.install({ time: 0 });
-  await page.addInitScript(hand => {
+  await page.addInitScript(({hand, muted, fps}) => {
+    if (muted) localStorage.setItem('cricfun3d_muted', 'true');
+    if (fps) window.requestAnimationFrame = fn => setTimeout(() => fn(performance.now()), 1000 / fps);
     localStorage.setItem('cricfun3d_handedness', hand);
     // Skip the drawing itself: no graphics card here, and the rules do not need it.
     for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       WebGL2RenderingContext.prototype[name] = () => {};
     }
-  }, handedness);
-  await page.goto(baseUrl);
+  }, {hand:handedness, muted, fps});
+  await page.goto(baseUrl + '?seed=1');
   await page.waitForFunction(() => window.__cricfun, null, { polling: 100 });
   await page.clock.pauseAt(600_000); // later than any real page load
   const touch = await context.newCDPSession(page);
-  await page.locator('#startBtn').click();
+  if (start) await page.locator('#startBtn').click();
   return { context, page, touch, errors };
 }
 
@@ -268,5 +270,72 @@ describe('one swing in a browser', { concurrency: 4 }, () => {
     assert.strictEqual(ball.hit?.shot, 'block');
     assert.ok(ball.hit.vel.z < 0);
     await game.context.close();
+  });
+});
+
+
+describe('dependable phone game', () => {
+  it('saved mute loads; settings can be tapped and every switch works', async () => {
+    const g = await openGame({muted:true});
+    await g.page.locator('#settingsBtn').tap();
+    await g.page.locator('#settingsOverlay').waitFor({state:'visible'});
+    assert.equal((await look(g.page)).phase,'paused');
+    for(const id of ['reduceMotionToggle','muteToggle','handednessToggle','helmetToggle']) await g.page.locator('#'+id).tap();
+    await g.page.locator('#closeSettingsBtn').tap();
+    assert.equal((await look(g.page)).phase,'guard');
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  it('pause and tap resume retain each phase and freeze its ball and timers', async () => {
+    const g=await openGame();
+    for(const phase of ['guard','runup','flight','contact','chase','result','replay']) {
+      await g.page.evaluate(phase=>{
+        const x=window.__cricfun;x.State.phase=phase;
+        if(phase==='replay') x.State.replaySamples=[{x:0,y:1,z:-3},{x:0,y:1,z:-2},{x:0,y:1,z:-1},{x:0,y:1,z:0}];
+        x.pauseGame();
+      },phase);
+      const before=await g.page.evaluate(()=>({pos:{...window.__cricfun.ball.pos},time:window.__cricfun.clock.now}));
+      await g.page.clock.runFor(3000);
+      assert.deepEqual(await g.page.evaluate(()=>({pos:{...window.__cricfun.ball.pos},time:window.__cricfun.clock.now})),before);
+      await g.page.locator('#resumeBtn').tap();
+      assert.equal((await look(g.page)).phase,phase);
+    }
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  it('practice starts from the menu, completes ten balls and restarts cleanly',async()=>{
+    const g=await openGame({start:false});await g.page.locator('#practiceBtn').tap();
+    assert.equal(await g.page.locator('#startScreen').isVisible(),false);
+    for(let i=0;i<1800 && (await look(g.page)).phase!=='over';i++) await g.page.clock.runFor(100);
+    assert.equal((await look(g.page)).phase,'over');
+    assert.equal(await g.page.locator('#endTitle').textContent(),'PRACTICE COMPLETE');
+    assert.equal(await g.page.evaluate(()=>window.__cricfun.State.practice.ballsCompleted),10);
+    assert.equal(await g.page.evaluate(()=>window.__cricfun.State.practice.decisionLog.length),10);
+    await g.page.locator('#againBtn').tap();
+    assert.equal(await g.page.evaluate(()=>window.__cricfun.State.practice.ballsCompleted),1);
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  it('three matches start with the correct field of view',async()=>{
+    const g=await openGame();
+    for(let n=0;n<3;n++) {
+      assert.equal(await g.page.evaluate(()=>window.__cricfun.camera.camera.fov),62);
+      while((await look(g.page)).phase!=='over') await playBall(g,null);
+      if(n<2) await g.page.locator('#againBtn').tap();
+    }
+    assert.deepEqual(g.errors,[]);await g.context.close();
+  });
+  it('a seeded delivery and committed swipe agree at 30, 60 and 120 fps',async()=>{
+    const results=[];
+    for(const fps of [30,60,120]) {
+      const g=await openGame({fps});
+      // Commit on the same simulation tick, independent of draw frequency.
+      await g.page.evaluate(()=>{
+        const x=window.__cricfun;
+        const wait=()=>{if(x.State.phase==='flight') {
+          const at=x.clock.now+0.5;x.clock.after(0.5,()=>x.batter.commitSwing({x:0,y:1},0.5,at));
+        } else x.clock.after(1/120,wait);}; wait();
+      });
+      const played=await playBall(g,null);results.push({runs:played.end.runs,wkts:played.end.wkts,quality:played.hit?.quality});
+      assert.deepEqual(g.errors,[]);await g.context.close();
+    }
+    assert.deepEqual(results[0],results[1]);assert.deepEqual(results[1],results[2]);
   });
 });
