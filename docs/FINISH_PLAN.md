@@ -1,10 +1,10 @@
 # CricFun finish plan
 
-## Current checkpoint — awaiting revised phone review
+## Current checkpoint — accepted as follow-on baseline
 
 - Local implementation is connected through a complete bat-then-bowl match, quick/practice/challenge/daily modes, saved progress, and offline play. Nothing has been pushed, merged or published.
 - **Final checks: 129 unit tests, 45 browser tests, lint and diff whitespace checks passed.** `npm ci` also passed; the reinstalled suite passed before the final RNG-only audit change.
-- The owner rejected the first phone build as robotic. A broader UX/motion/pacing/camera/sound revision is available on the LAN server; its real-phone acceptance is still pending. Do not mark the UX approved from test passes.
+- The owner rejected the first phone build as robotic, then reviewed the broader revision and replied “better” when asked whether it was acceptable as the follow-on baseline. Finish CricFun is accepted as that baseline; proceed with the real-cricket brief. This is not permission to push, merge or publish.
 - Untested: real-phone frame rate, comfort of the revised motion, hardware haptics and phone offline installation. Chromium touch emulation, real rendered screen/shot reviews and offline full-match tests are complete.
 - Last measured models: beginner 179/500 wins (35.8%), good 412/500 (82.4%), average total 20 defended 291/500 (58.2%, 27 ties). Treat these as tuning models, not observed human results.
 
@@ -112,3 +112,6 @@
 
 ## Next owner action
 Try the refreshed LAN build (`?build=ux2`) and say whether the whole delivery loop feels natural; identify any remaining robotic or uncomfortable moments. Keep all publication decisions pending until that review. If accepted, request permission before pushing, merging to main or updating the live site.
+
+## Baseline accepted for the follow-on
+The owner replied “better” to the revised-build baseline question. Continue from this finished local implementation on `feat/real-cricket`; keep the measured balance and unmeasured real-phone performance limits visible. No release approval was given.

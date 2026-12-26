@@ -32,9 +32,7 @@ Browser tests are in `tests/browser/full-match.mjs`, use a fake clock and touch 
 
 ## Current review priority
 
-The owner tried the first phone build and found **all of the UX robotic**. Mechanical test passes do not mean the game feels right. A broader revision now changes preparation/swing/recovery, camera distance and head tracking, attached curved bat/gloves/sleeves, quieter HUD/guidance, match-first menus, pitch-linked bowling timing and sound. **This revision still needs the owner's phone judgement; do not mark batting/UX accepted or publish it.**
-
-The core match, bowling, pause/settings/practice fixes, chases/daily/stats and offline implementation are connected. Read the finish log for exact current test results and balance measurements. Real-phone frame rate, haptics, comfort and offline installation are not certified.
+The owner accepted the revised Finish CricFun build as the baseline for the real-cricket follow-on by replying “better”. Continue with the new brief and `docs/REAL_CRICKET_PLAN.md` once created. This is baseline acceptance only; push, merge and publication still need explicit permission. Real-phone frame rate and offline installation remain unmeasured.
 
 ## Architecture / pitfalls
 
